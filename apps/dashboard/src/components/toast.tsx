@@ -37,7 +37,8 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
       {/* Must stay above stacked modals (ModalContext starts at 10000). */}
       <Toaster
         position="top-center"
-        theme={resolvedTheme}
+        // Sonner only supports light/dark/system; map our "dim" theme to dark.
+        theme={resolvedTheme === "dim" ? "dark" : resolvedTheme}
         richColors
         duration={DURATION}
         style={{ zIndex: 2147483647, fontFamily: "inherit" }}
