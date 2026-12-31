@@ -1,8 +1,0 @@
-{
-  "mcpServers": {
-    "openship": {
-      "type": "http",
-      "url": "https://api.openship.io/api/mcp"
-    }
-  }
-}
