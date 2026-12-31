@@ -1,11 +1,8 @@
-import { diagnostics as errorDiagnostics } from "@repo/core/diagnostics";
 import { MailConsole } from "./emails/_components/mail-console";
-import { serverApi } from "@/lib/server/api";
-import { getDeploymentInfoOrNull, NO_API } from "@/lib/server/session";
-import { getLocalOverview } from "@/lib/server/local-overview";
-import SupportOverview from "@/components/overview/SupportOverview";
+import { getDeploymentInfoOrNull } from "@/lib/server/session";
 import { resolveRequestProductView } from "@/lib/server/product-view";
-import DashboardHomeClient from "./DashboardHomeClient";
+import { TruHuddleSandboxClient } from "@/components/truhuddle/sandbox/sandbox-client";
+import { TRUHUDDLE_OVERVIEW_HTML } from "@/components/truhuddle/sandbox/overview-markup";
 
 /**
  * The dashboard home, per product view.
@@ -34,16 +31,5 @@ export default async function DashboardHome() {
     return <MailConsole />;
   }
 
-  if (NO_API) return <SupportOverview data={getLocalOverview()} />;
-
-  let initialData = null;
-  try {
-    initialData = await serverApi.get("projects/home", {
-      cache: "no-store",
-    });
-  } catch (error) {
-    errorDiagnostics.error("dashboard/app/(dashboard)/page", "Failed to fetch initial dashboard data", error);
-  }
-
-  return <DashboardHomeClient initialData={initialData} />;
+  return <TruHuddleSandboxClient html={TRUHUDDLE_OVERVIEW_HTML} />;
 }

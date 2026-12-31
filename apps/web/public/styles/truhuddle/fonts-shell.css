@@ -1,0 +1,33 @@
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=League+Spartan:wght@300;400;500;600&display=swap");
+
+:root {
+  --font-league-spartan: "League Spartan", system-ui, sans-serif;
+  --font-inter: Inter, system-ui, sans-serif;
+  --ui-font-heading: var(--font-league-spartan);
+  --ui-font-amount: var(--font-inter);
+  --font-sans: var(--font-league-spartan);
+}
+
+html[data-design-system="truhuddle"] {
+  height: 100%;
+}
+
+html[data-design-system="truhuddle"] body {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  background: var(--ui-canvas);
+  color: var(--ui-foreground);
+  font-family: var(--font-league-spartan), sans-serif;
+  font-weight: var(--ui-font-weight, 300);
+  -webkit-font-smoothing: antialiased;
+}
+
+html[data-design-system="truhuddle"] .font-sans {
+  font-family: var(--font-league-spartan), sans-serif;
+}
+
+/* Neutralize OpenShip landing-hero rules while TruHuddle home is mounted */
+html[data-design-system="truhuddle"] .landing-hero {
+  padding-block: unset;
+}

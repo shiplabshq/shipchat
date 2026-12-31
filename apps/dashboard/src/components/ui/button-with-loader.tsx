@@ -8,7 +8,7 @@ interface ButtonWithLoaderProps extends Omit<ButtonProps, "children" | "asChild"
 }
 
 /** Same spoked loader as lucide's `Loader`, used in our other projects. */
-function Loader() {
+export function Loader() {
   return (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="animate-spin" aria-hidden="true">
       <path d="M12 2v4M16.2 7.8l2.9-2.9M18 12h4M16.2 16.2l2.9 2.9M12 18v4M4.9 19.1l2.9-2.9M2 12h4M4.9 4.9l2.9 2.9" />

@@ -9,6 +9,7 @@ import { isAbortError } from "@/lib/api";
 import { useToast } from "@/components/toast";
 import { useI18n } from "@/components/i18n-provider";
 import { Button } from "@/components/ui/button";
+import { Loader } from "@/components/ui/button-with-loader";
 import {
   renderableOAuthProviders,
   renderableOidcProvider,
@@ -126,11 +127,12 @@ export function OAuthButtons({
             key={provider}
             variant="ghost"
             disabled={loading !== null}
+            aria-busy={loading === provider}
             onClick={() => handleOAuth(provider)}
             aria-label={t.auth.oauth.github.replace("GitHub", PROVIDER_NAMES[provider])}
             className={ROUND_BUTTON}
           >
-            {loading === provider ? <UiIcon name="spinner" className="animate-spin" /> : <ProviderLogo provider={provider} />}
+            {loading === provider ? <Loader /> : <ProviderLogo provider={provider} />}
           </Button>
         ))}
         {oidc && (
@@ -138,11 +140,12 @@ export function OAuthButtons({
             key="oidc"
             variant="ghost"
             disabled={loading !== null}
+            aria-busy={loading === "oidc"}
             onClick={() => handleOAuth("oidc")}
             aria-label={oidcLabel ?? undefined}
             className={ROUND_BUTTON}
           >
-            {loading === "oidc" ? <UiIcon name="spinner" className="animate-spin" /> : <UiIcon name="key" size={22} />}
+            {loading === "oidc" ? <Loader /> : <UiIcon name="key" size={22} />}
           </Button>
         )}
       </div>

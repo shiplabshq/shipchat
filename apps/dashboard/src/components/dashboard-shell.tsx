@@ -11,6 +11,9 @@ import { Logo } from "./logo";
 import { useBrandName, useI18n } from "./i18n-provider";
 import { SidebarLayoutProvider } from "@/context/SidebarLayoutContext";
 
+/** TruHuddle pages ship their own md-rail — skip the shipchat shell chrome. */
+const TRUHUDDLE_SHELL_PATHS = new Set(["/", "/inbox", "/contacts", "/workspace"]);
+
 /** Keep the page usable on phones; navigation opens above it, without taking its width. */
 export function DashboardShell({ children }: { children: React.ReactNode }) {
   const { t } = useI18n();
@@ -33,6 +36,10 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
     drawer.current?.querySelector<HTMLButtonElement>('button[aria-controls="dashboard-sidebar"]')?.focus();
     return () => { trigger.current?.focus(); };
   }, [mobileOpen]);
+
+  if (TRUHUDDLE_SHELL_PATHS.has(pathname)) {
+    return <SidebarLayoutProvider><UpdateCenter updates={updates} /><div className="relative min-h-0 flex-1 overflow-hidden">{children}</div></SidebarLayoutProvider>;
+  }
 
   return <SidebarLayoutProvider><UpdateCenter updates={updates} /><div className="relative flex min-h-0 flex-1 flex-col md:flex-row">
     <header inert={mobileOpen} className="flex h-14 shrink-0 items-center justify-between border-b border-border/40 px-4 md:hidden">

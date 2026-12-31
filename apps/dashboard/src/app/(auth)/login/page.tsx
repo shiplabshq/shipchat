@@ -15,8 +15,6 @@ import { AuthShell } from "@/components/auth-shell";
 import { OAuthButtons } from "@/components/oauth-buttons";
 import { Button } from "@/components/ui/button";
 import { ButtonWithLoader } from "@/components/ui/button-with-loader";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { isNetworkError } from "@/lib/api";
 import { getApiBaseUrl } from "@/lib/api/client";
 import { getApiOrigin } from "@/lib/api/urls";
@@ -35,6 +33,8 @@ import {
   preparePkceFlow,
   startDesktopCloudAuth,
 } from "@/lib/cloud-auth";
+import { TruHuddleAuthClient } from "@/components/truhuddle/sandbox/auth-client";
+
 
 export default function LoginPage() {
   return (
@@ -61,7 +61,7 @@ function LoginPageInner() {
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [showPassword, setShowPassword] = useState(false);
+  const [passwordStep, setPasswordStep] = useState(false);
   const [loading, setLoading] = useState(false);
   const [passkeySupported, setPasskeySupported] = useState(false);
 
@@ -279,117 +279,111 @@ function LoginPageInner() {
     );
   }
 
-  /* ── Local mode: email/password form ── */
+  /* ── Local mode: exact TruHuddle auth markup ── */
+  if (!passwordStep) {
+    return (
+      <TruHuddleAuthClient
+        onContinue={(nextEmail) => {
+          setEmail(nextEmail);
+          setPasswordStep(true);
+        }}
+      />
+    );
+  }
+
   return (
-    <AuthShell footer onBack={handleBack}>
-      <div className="mb-6">
-        <h1 className="text-xl font-semibold tracking-tight text-foreground">
-          {t.auth.login.title}
-        </h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          {remoteInstance ? `Sign in to ${new URL(remoteInstance).host}` : t.auth.login.subtitle}
-        </p>
-      </div>
-
-      <form onSubmit={handleSubmit} className="space-y-3">
-        <div className="space-y-1.5">
-          <Label htmlFor="login-email">{t.auth.login.emailLabel}</Label>
-          <Input
-            id="login-email"
-            type="email"
-            autoComplete="email"
-            placeholder={t.auth.login.emailPlaceholder}
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            required
-          />
-        </div>
-
-        <div className="space-y-1.5">
-          <div className="flex items-center justify-between">
-            <Label htmlFor="login-password">{t.auth.login.passwordLabel}</Label>
-            <Link
-              href={buildAuthPageHref("/forgot-password", searchParams)}
-              className="text-xs text-muted-foreground transition-colors hover:text-foreground"
+    <div className="flex min-h-dvh w-full items-center justify-center bg-surface px-6 py-12 sm:px-12">
+      <div className="w-full max-w-sm animate-in fade-in duration-300">
+        <div className="mb-12 mt-2">
+          <h2 className="mb-2 text-2xl tracking-tight text-foreground">TruHuddle Workspace</h2>
+          <div className="text-base text-text-500">
+            Signing in as <span className="text-foreground">{email}</span>
+            {" · "}
+            <button
+              type="button"
+              className="text-brand-primary outline-none transition-colors"
+              onClick={() => {
+                setPasswordStep(false);
+                setPassword("");
+              }}
             >
-              {t.auth.login.forgot}
-            </Link>
+              Change email
+            </button>
           </div>
-          <div className="relative">
-            <Input
+        </div>
+        {callbackError && (
+          <div className="mb-4 rounded-md bg-destructive/10 p-3 text-sm text-destructive">
+            {callbackError === "missing_code"
+              ? "Authentication was cancelled."
+              : callbackError === "missing_state"
+                ? "Authentication request expired. Please try again."
+                : "Authentication failed. Please try again."}
+          </div>
+        )}
+        <form onSubmit={handleSubmit} className="space-y-6" autoComplete="off">
+          <div className="space-y-1.5">
+            <label className="block text-base text-text-500" htmlFor="login-password">
+              {t.auth.login.passwordLabel}
+            </label>
+            <input
               id="login-password"
-              type={showPassword ? "text" : "password"}
+              type="password"
               autoComplete="current-password"
               placeholder={t.auth.login.passwordPlaceholder}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required
-              className="pe-10"
+              className="w-full border-b border-line bg-transparent px-2 py-3 text-base text-foreground outline-none transition-all duration-300 focus:border-brand-primary"
             />
-            <button
-              type="button"
-              onClick={() => setShowPassword((v) => !v)}
-              tabIndex={-1}
-              className="absolute end-3 top-1/2 -translate-y-1/2 text-muted-foreground transition-colors hover:text-foreground"
-              aria-label={showPassword ? t.auth.hidePassword : t.auth.showPassword}
-            >
-              {showPassword ? <UiIcon name="eye-off" className="size-4" /> : <UiIcon name="eye" className="size-4" />}
-            </button>
+            <div className="pt-2 text-sm text-text-500">
+              <Link
+                href={buildAuthPageHref("/forgot-password", searchParams)}
+                className="text-brand-primary outline-none"
+              >
+                {t.auth.login.forgot}
+              </Link>
+            </div>
           </div>
-        </div>
-
-        <ButtonWithLoader type="submit" loading={loading} initialText={t.auth.login.submit} loadingText={t.auth.login.submitting} className="mt-2 h-11 w-full" />
-      </form>
-
-      {passkeySupported && (
-        <>
-          <div className="my-4 flex items-center gap-3 text-xs text-muted-foreground">
-            <span className="h-px flex-1 bg-border" />
-            <span>{t.auth.oauth.or}</span>
-            <span className="h-px flex-1 bg-border" />
+          <div className="pt-4">
+            <ButtonWithLoader
+              type="submit"
+              loading={loading}
+              initialText={t.auth.login.submit}
+              loadingText={t.auth.login.submitting}
+              className="md-button w-full"
+            />
           </div>
+        </form>
+        {passkeySupported && (
           <Button
             type="button"
             variant="secondary"
             disabled={loading}
-            className="w-full"
+            className="mt-4 w-full"
             onClick={() => void handlePasskeySignIn()}
           >
             <UiIcon name="key" className="size-4" />
             {t.auth.security.passkeySignIn}
           </Button>
-        </>
-      )}
-
-      {/* Whatever the SERVER says it has credentials for. It used to be
-          `!selfHosted &&` — a stand-in for "are any providers configured?" that
-          hid working buttons from every self-hosted operator who had set
-          GITHUB_CLIENT_ID/SECRET. OAuthButtons renders nothing (not even the
-          divider) when the list is empty, which is the default self-hosted
-          instance, so this is safe to mount unconditionally. */}
-      <OAuthButtons providers={authProviders} callbackURL={postLoginUrl ?? "/"} showDivider={!passkeySupported} />
-      {remoteInstance && (
-        <p className="mt-5 text-sm text-muted-foreground">
-          Using a passkey or social sign-in? Sign in on the remote site, then use
-          Settings → Instance → {t.settings.instance.location.pairDesktop} to connect this device.
-        </p>
-      )}
-
-      {/* Public sign-up is a SaaS-only front door. On a self-hosted instance the
-          only account is the CLI-created admin; everyone else joins via an
-          invitation link (server also enforces invite-only signup), so there's
-          no public "create account" entry here. */}
-      {!selfHosted && (
-        <p className="mt-8 text-center text-sm text-muted-foreground">
-          {t.auth.login.noAccount}{" "}
-          <Link
-            href={buildAuthPageHref("/register", searchParams)}
-            className="font-medium text-foreground transition-colors hover:underline"
-          >
-            {t.auth.login.createOne}
-          </Link>
-        </p>
-      )}
-    </AuthShell>
+        )}
+        <OAuthButtons providers={authProviders} callbackURL={postLoginUrl ?? "/"} showDivider />
+        {!selfHosted && (
+          <p className="mt-8 text-center text-sm text-text-500">
+            {t.auth.login.noAccount}{" "}
+            <Link
+              href={buildAuthPageHref("/register", searchParams)}
+              className="text-brand-primary outline-none"
+            >
+              {t.auth.login.createOne}
+            </Link>
+          </p>
+        )}
+        {handleBack && (
+          <button type="button" className="mt-6 text-sm text-text-500 outline-none" onClick={handleBack}>
+            Back
+          </button>
+        )}
+      </div>
+    </div>
   );
 }
