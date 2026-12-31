@@ -1,0 +1,316 @@
+---
+title: Servers
+description: Find your managed Cloud resources under Plans & billing or connect and administer your own server over SSH.
+---
+
+Where you manage a deployment depends on who provides the infrastructure.
+
+| Destination | Where to go | What you control |
+| --- | --- | --- |
+| OpenShip Cloud | **Plans & billing → your plan** | Assigned projects, capacity, usage and billing |
+| Your own server | **Servers → your server** | SSH connection, host setup, components and monitoring |
+
+Deploy projects to either destination from the same picker. You can also
+[connect a Cloud account](/docs/guides/cloud-workspaces#use-cloud-from-self-hosted-openship)
+to the desktop or self-hosted dashboard and reuse an existing Cloud plan.
+
+Organization owners and admins can also provision a destination in their AWS, Azure or Cloudflare account from **Servers → Compute destinations**. [Connect a cloud account](/docs/guides/cloud-account-destinations).
+
+## Managed servers on Openship Cloud
+
+After payment, OpenShip provisions the compute for your Cloud Space. If this is
+the only compatible destination, OpenShip selects it automatically at deploy time.
+
+Open [Plans & billing](/docs/dashboard/billing) and select the plan. **Overview**
+shows assigned projects and capacity. **Usage** shows measured consumption.
+**Payments & invoices** holds the payment history and renewal controls.
+**Activity** shows provisioning and resize progress, logs and retry options.
+Older links to a managed server also open the plan view.
+
+### Can I control the underlying server?
+
+OpenShip maintains the host image and edge routing. Manage application settings,
+logs, domains and deployments in each project. When available, **Manage in Oblien**
+opens the provider dashboard for the selected Cloud Space.
+
+For automation, the [managed server API](/docs/api/servers#managed-server-access-and-native-processes)
+documents available operations and permissions, including SSH. Host-level changes
+can affect every project in a Cloud Space. If you need to choose and maintain the
+operating system, [connect your own server](/docs/guides/custom-servers).
+
+### Outbound connections
+
+The [server API](/docs/api/servers#managed-cloud-servers) exposes supported outbound
+settings. A change applies to every project in the Cloud Space. Check any external
+IP allowlists before switching addresses. Public domains stay in project settings.
+
+Custom proxies require a **public IPv4 address**, port and HTTP or HTTPS protocol. Hostnames and
+private addresses are rejected. Enter both username and password if authentication is enabled;
+credentials are never returned by Openship or included in its audit events. Re-enter them when
+replacing an authenticated proxy. The provider performs its own connection preflight and enforces
+proxy availability on the underlying Cloud account.
+
+After a timeout, read the current settings before trying again. The provider
+rejects an outdated revision, including for a password-only change.
+
+Use `ship.servers.managedOutbound(id)`, `ship.servers.managedOutboundOptions(id)`
+and `ship.servers.setManagedOutbound(id, input)` in the SDK, or use the CLI.
+
+```bash
+openship server managed outbound get srv_production
+openship server managed outbound options srv_production
+openship server managed outbound set srv_production reviewed-outbound.json
+```
+
+The JSON contains `mode`, the `expectedRevision` from the read, and `confirm: true`. For managed mode,
+optionally include a listed `ip`; for custom mode, include `proxy` with `host`, `port`, `protocol`, and
+both credentials or neither. Read secret-bearing JSON from a private file or stdin, rather than putting
+credentials in shell arguments. Connected self-hosted installations use the owning Cloud server's
+same operations.
+
+### Plan changes and recovery
+
+Use **Change plan** to resize the current Cloud Space. **Add plan** starts a
+separate subscription. Review the amount due and the list of projects that may
+restart before confirming. If capacity still needs to be applied, review the
+latest details under **Apply plan capacity**. A disk can grow in place. Moving
+to a smaller disk requires a migration.
+
+See the [managed Cloud server guide](/docs/guides/cloud-workspaces) for lifecycle details and the
+[Servers API and SDK](/docs/api/servers) for automation.
+
+## Connected servers on self-hosted Openship
+
+The following controls apply to machines you connect yourself. You can use them
+from self-hosted OpenShip, Desktop or a Cloud account with server management.
+[Connect a VPS, bare-metal server or VM](/docs/guides/custom-servers) and then
+select it in the [deploy flow](/docs/guides/deploy-from-github).
+
+## The Servers list
+
+This screen (**`/servers`**) shows every server you've connected. The header reads **Servers** with the
+subtitle "Manage your deployment servers and infrastructure", and an **Add Server** button sits top-right.
+
+Each server appears as a card showing its name (or host if unnamed), a **Connected** / **Error** status pill,
+and the `user@host:port` it dials. Click a card to open that server's detail screen.
+
+On the right, a **Quick Info** panel tallies **Total Servers**, **Connected**, and **Errors**.
+
+<Callout title="Desktop only">
+In the desktop app, a server card can also show a **\{n} forwarding** badge — the number of active
+[port forwards](#ports-tab-port-forwarding) for that server. This badge does not appear on hosted instances.
+</Callout>
+
+If you have no servers yet, the empty state briefly explains that OpenShip handles Docker,
+routing, SSL, and deployments after you connect via SSH. Use **Add Your First Server** to begin.
+
+## Adding a server
+
+Press **Add Server** to reach **`/servers/new`**. The page title is **Add Server** with the subtitle "Enter
+your server details and choose an auth method", and a **Getting Started** panel on the right lists what you
+need: a server with SSH access (Ubuntu, Debian, or similar) and an SSH key or password.
+
+### The SSH Connection form
+
+| Field | Notes |
+|---|---|
+| **Server Name** | Optional label shown in the list and header. Leave blank to fall back to the host. |
+| **Connection** | **Direct SSH** or **Cloudflare Access**. |
+| **Server IP Address** | The host to connect to, e.g. `123.45.67.89`. Required. |
+| **Port** | SSH port; defaults to `22`. |
+| **Username** | SSH user; defaults to `root`. |
+| **Authentication** | Choose **Password**, **SSH Key**, or **Agent** (see below). |
+
+The **Authentication** control is a three-way toggle:
+
+- **Password** — enter the server password.
+- **SSH Key** — give a **Key Path** (e.g. `~/.ssh/id_rsa`) and an optional **Passphrase**.
+- **Agent** — connects using the host machine's `ssh-agent` (like VS Code); no password or key is entered
+  here. The machine running Openship must already have access to the server.
+
+Under **Advanced** you can add a **Jump Host** (e.g. `user@bastion.example.com`) and **Extra SSH Arguments**
+(e.g. `-o ConnectTimeout=30`). Only connection tuning options are accepted.
+
+For an existing Cloudflare Access SSH application, choose **Cloudflare Access** and enter its hostname,
+such as `ssh.example.com`. Password, encrypted private key, and agent authentication are supported.
+The SSH origin port is configured in Cloudflare Tunnel. Complete Cloudflare sign-in on the machine
+running OpenShip before testing the connection. Windows desktop bundles the verified `cloudflared`
+client; other installations need it on their PATH or configured through `OPENSHIP_CLOUDFLARED_PATH`.
+The saved connection is reused for setup, deployments, health checks, Docker, source transfers, terminals,
+and port forwarding. The server's **Open Cloudflare Access** link opens its Access application;
+a browser terminal is available there only if you enabled it in Cloudflare.
+
+Two buttons finish the form:
+
+- **Test Connection** — dials the server with the details you entered and reports success or the failure
+  reason, without saving anything.
+- **Save & Continue to Setup** — saves the server and moves straight into the component setup flow. (When
+  you're editing an existing server, this button reads **Save Changes** instead.)
+
+### The setup flow
+
+After you save a new server, Openship walks you through installing its prerequisites. You first choose how to
+run it:
+
+- **Automatic Setup** — "Check requirements and install everything automatically. One click — Openship handles
+  Docker, OpenResty, and Git."
+- **Step-by-Step Setup** — review each component and its detailed status before installing.
+
+The flow then moves through **Connect → Check → Install**: Openship opens the SSH connection, runs health
+checks, and installs whatever's missing. Progress streams live, per component (Waiting → Installing → Installed,
+or Failed), with an expandable **Install Logs** panel. When it finishes you can jump to the server's detail
+screen; if anything failed, **Retry Failed** re-runs just those components.
+
+<Callout title="Tip" type="info">
+You don't have to get setup perfect here. Every check, install, reinstall, and removal is also available later
+from the server's **Components** tab.
+</Callout>
+
+## The server detail screen
+
+Opening a server (**`/servers/<serverId>`**) shows its name with a **Healthy** or **Issues** badge and the
+`user@host:port` beneath it. Top-right are three controls:
+
+- **Migrate Docker** — opens the migration wizard to bring a running Docker or Compose deployment on that
+  server into Openship.
+- **Edit** — reopens the SSH Connection form (at `?edit=true`) so you can change connection details.
+- The **⋯** menu — holds **Remove Server**, which clears the stored SSH credentials and connection settings.
+
+If Openship can't reach the server, a banner appears above the tabs explaining whether the box is unreachable,
+the credentials were rejected, or the config is incomplete — with a **Retry** and an **Edit** shortcut. A
+**Connection** panel on the right always shows the current **Host**, **User**, and **Auth** method.
+
+The screen is organized into tabs. **Overview**, **Components**, **Security**, and **Terminal** always show;
+**Ports** appears only in the desktop app.
+
+### Overview tab
+
+A live dashboard for the server. Four stat cards show **CPU** (with logical CPU count and load averages), **Memory**, **Disk**
+(each with a usage bar that turns amber past 70% and red past 90%), and **Uptime**. Below them, a
+**Components** card lists each installed component with a **Healthy** / **Unhealthy** marker and version. The
+header summary reads "All systems operational" or "\{n} of \{m} unhealthy". See
+[Logs & monitoring](/docs/guides/logs-monitoring) for more on reading these signals.
+
+### Activity tab
+
+On a connected server, open **Activity** or select **CPU**, **Memory**, or **Disk** on the
+Overview tab. Expand a row to see its details. Use the filter to find a name or process ID
+in the list. **Pause** holds the current reading while you compare values. Leaving Activity
+or hiding the browser tab stops new readings.
+
+![CPU usage by core and an expanded Docker project on a sample Linux server](/docs/images/server-activity.png)
+
+- **CPU** and **Memory** share a stream. Switching between them sorts the same reading.
+  OpenShip waits 10 seconds between readings. Expand a project to compare its containers.
+  Linux process details include thread count and cumulative CPU time when available.
+  A process can also be included in a project total.
+- **CPU cores** shows each logical CPU on a live Linux server. A single busy CPU can
+  reach 100% while overall usage stays low. For example, a process keeping one of
+  four CPUs busy uses about 25% of the server's CPU capacity.
+- **Disk** shows writable layers and exclusive volumes by project. The separate Docker totals
+  include images and build cache. Host files outside Docker can explain a gap with the Disk
+  total. OpenShip waits 35 seconds between inventory checks.
+
+Above 32 running project containers, OpenShip uses a recent monitoring sample when available.
+Check the timestamp and any partial results notice. Host processes are read-only.
+Restricted members and scoped tokens see only projects they can access. Both Activity
+and Usage history hide host process details from them.
+
+If you have permission, expand a project to review **Stop** or **Delete** in project settings.
+Stopping takes every service in that environment offline. Deleting requires the project
+name and a separate choice to erase volumes. If the deployment changes, return to Activity
+and check the new release before confirming.
+
+### Components tab
+
+Manage the software Openship relies on. The **System Health** card lists every required component and, under a
+**Detected Infrastructure** divider, any optional ones it found. Each row shows health, version, and a status
+message, with per-component actions:
+
+| Action | When it shows | What it does |
+|---|---|---|
+| **Install** | Component is missing and installable | Installs it. |
+| **Reinstall** | Component is already installed | Reinstalls / refreshes it. |
+| **Remove** | Component is removable and installed | Uninstalls it (destructive — confirmation required). |
+
+Header buttons let you **Install Missing (\{count})** in one go, or **Re-check** to re-run the health checks.
+Installs and removals stream a progress card with component rows and an expandable logs panel, matching the
+setup flow.
+
+<Callout title="Removing OpenResty" type="warn">
+Removing a component is destructive and can disable related deployment features until you install it again.
+Removing **OpenResty** takes down the reverse proxy and its managed config; use **Reinstall** if you only need
+to refresh its scripts or settings.
+</Callout>
+
+### Security tab (rate limiting)
+
+This tab configures **OpenResty request rate limiting** for the server. The core control is **Requests /
+second**; Openship derives a **burst** allowance automatically (about 40% of the rate). Open **Advanced** to
+switch **Burst mode** to manual and set a custom **Burst allowance**.
+
+**Whitelisted IPs** let you list addresses or CIDR ranges that bypass the limit (loopback `127.0.0.1` and
+`::1` are always whitelisted). Type an IP or CIDR and press **Add**.
+
+Save with **Apply rate limit** (first time) or **Save changes** (when one already exists); **Remove rate
+limit** clears it, and **Refresh** re-reads the live config from OpenResty. A draft indicator at the bottom
+summarizes pending changes before you save.
+
+<Callout title="Needs OpenResty" type="info">
+Rate limiting reads and writes the live OpenResty config on the server, so OpenResty must be installed and
+reachable. If it can't be read, the tab shows a "Couldn't read OpenResty rate limit config" notice with a
+**Retry**.
+</Callout>
+
+#### Exposed-port scan
+
+The Security tab also has a **Scan ports** action that lists the ports actually **listening** on the server
+and classifies each as **exposed** (bound to a public/all-interfaces address) or **loopback-only** (bound to
+`127.0.0.1`, reachable only from the host). Use it to spot anything unintentionally reachable from the
+internet — a database that should be loopback-only, a debug port left open — so you can lock it down. It's a
+read-only probe (it changes nothing); re-run it after a deploy to confirm only what you expect is exposed.
+
+### Ports tab (port forwarding)
+
+Desktop-only. Port forwarding exposes a remote server port as `localhost:<port>` on your own machine — like VS
+Code's port forwarding. Each forward is bound to loopback and is active only while running.
+
+Existing forwards are listed with a running/stopped dot, the remote `host:port`, the local address, and
+per-forward controls: **Start** / **Stop**, **Remove**, and an **Open on startup** toggle. To add one, enter a
+**Remote port** (1–65535) and an optional **Local (auto)** port (`0` for auto, or 1–65535), then press **Add**.
+
+A service's **Open on localhost** action uses the same saved forwards. Private services use their live
+container IP and configured TCP port, so they do not need a public domain or a published host port.
+If no TCP port is configured, enter the port the service listens on when prompted.
+The action is enabled when the service is running and its address is known. For a database,
+connect your database client to the assigned localhost port using the database's normal credentials.
+
+<Callout title="Desktop only" type="info">
+This tab is hidden on hosted instances — port forwarding only makes sense when the Openship orchestrator is
+your own machine.
+</Callout>
+
+### Terminal tab
+
+A live shell to the server, right in the browser. The header shows the configured session limit
+(3 by default for connected servers). Text is copied on select.
+Leaving the tab disconnects the browser and briefly parks the shell for reconnection; closing a shell
+explicitly terminates it.
+
+## Editing and removing a server
+
+To change connection details, press **Edit** on the detail screen (or **Edit** from a single-server list) —
+this reopens the same SSH Connection form with a **Save Changes** button. When editing, leaving the password
+or key blank keeps the stored secret; you only re-enter it when switching auth method.
+
+To disconnect a server, use **Remove Server** from the **⋯** menu. This clears the SSH credentials and
+connection settings for that entry.
+
+## Related guides
+
+<Cards>
+  <Card title="Deploy to your own server" href="/docs/guides/custom-servers" description="The full walkthrough for connecting a server and deploying to it." />
+  <Card title="Deploy from GitHub" href="/docs/guides/deploy-from-github" description="Pick a server as the target when you ship a repo." />
+  <Card title="Logs & monitoring" href="/docs/guides/logs-monitoring" description="Read CPU, memory, and health signals for your servers and apps." />
+  <Card title="Email & webmail" href="/docs/guides/email-webmail" description="Mail management runs against a connected server from the Emails screen." />
+</Cards>

@@ -1,0 +1,762 @@
+---
+title: Mail
+description: Send email from a verified domain in OpenShip Cloud and manage your mail servers.
+---
+
+import { TypeTable } from 'fumadocs-ui/components/type-table';
+
+## Send email
+
+In the Cloud dashboard, workspace owners and admins can connect a sending domain, verify its DNS records and issue application keys. Website verification is separate. Each key can send from any address on its verified domain. An admin can list and revoke their own keys. Sending and retries require the issuer to retain sender access. Billing administrators can manage all keys, remove domains, activate mailboxes and change plans.
+
+In OpenShip Cloud, open **Emails → Sending**, select a verified domain and choose **Create API key**. Copy the key to your app’s server-side secrets. This is an OpenShip personal access token (PAT) with a single grant, `mail_sender:write`, for that exact domain. OpenShip resolves the workspace and sending plan from the key’s domain. Revoke the key at any time from the same screen.
+
+Moving from Resend? [Switch from Resend](/docs/guides/email-webmail/switch-from-resend) maps the fields and shows both send calls side by side.
+
+Use the optional `serviceId` query parameter on `/api/mail/sending/*` to select a Cloud mail service returned by `GET /api/mail/managed/plans`. Omitting it selects the workspace’s default sending allowance. A linked self-hosted console forwards the selected service over its existing Cloud connection. The `POST /api/mail/send` endpoint determines ownership from the sending credential.
+
+### Send from an address without an inbox
+
+A key for `example.com` can send from any address at that exact domain, including `noreply@example.com`. This address can send without a mailbox or mailbox password. The key authenticates your app to the OpenShip SDK or HTTP API and grants sending access across the domain.
+
+By default, replies go to the `from` address. To receive them, the domain’s MX must route mail to a server that accepts that address through a mailbox, alias, or catch-all. To send notifications from `noreply@example.com` and collect replies in an existing support inbox, set `replyTo` as shown below.
+
+```sh
+curl https://api.openship.io/api/mail/send \
+  -H "Authorization: Bearer $OPENSHIP_MAIL_API_KEY" \
+  -H 'Content-Type: application/json' \
+  -d '{"from":"noreply@example.com","fromName":"Acme","replyTo":["support@example.com"],"to":["reader@example.org"],"subject":"Welcome","text":"Your account is ready.","idempotencyKey":"welcome-user-123"}'
+```
+
+Supply `text`, `html`, or both. Each recipient in `to`, `cc` and `bcc` uses one send before attachment charges, with up to 50 recipients per request. Use a distinct `idempotencyKey` per message. Reuse the same key and payload when retrying. Changing the payload with the same key returns HTTP 409.
+
+If a response is lost, retry with the original key and payload. OpenShip may already have queued the email. A new key could send a second copy. For sends reserved against a Cloud plan, OpenShip encrypts a temporary retry copy of the message and its files. A receipt or an initial confirmed refusal clears the copy. If delivery is uncertain, Cloud can retry for up to 15 minutes. The next cleanup pass removes expired copies. The sending allowance stays reserved while the outcome is unknown.
+
+The example sets the From header to `Acme <noreply@example.com>`. Keep the address in `from` and pass the display name separately in `fromName`. The API and SDK accept a single-line Unicode name of up to 128 characters. Omitting `fromName` sends just the address, even if the same mailbox has a name saved in Webmail. Permissions and sending limits use the address.
+
+HTTP 202 returns a receipt such as `{"id":"msg_…","state":"queued","reason":null}`. A queued receipt means OpenShip has accepted the submission for processing. Delivery can occur later.
+
+### Send fields
+
+`POST /api/mail/send` and `client.mail.send()` accept only these fields. Any other field is rejected.
+
+| Field | Required | Rules |
+| --- | --- | --- |
+| `from` | Yes | One email address at the key's verified domain |
+| `fromName` | No | Display name, 1–128 characters on one line |
+| `to` | Yes | Array of email addresses |
+| `cc`, `bcc` | No | Arrays of email addresses |
+| `replyTo` | No | Array of up to 50 email addresses |
+| `category` | No | Defaults to `transactional`. Use `marketing` for mailing lists |
+| `unsubscribeUrl` | For marketing | Personal HTTPS endpoint, up to 868 printable ASCII characters. Supplying it implies `marketing` |
+| `listId` | No | Stable list identifier under the exact sending domain, such as `weekly.notify.example.com` for `news@notify.example.com` |
+| `metadata` | No | One to eight private string pairs for matching receipts to your records |
+| `attachments` | No | Up to 10 files, including inline images |
+| `inReplyTo` | No | Parent email’s Message-ID, including angle brackets |
+| `references` | No | Up to 32 Message-IDs in order, up to 986 characters joined with spaces |
+| `subject` | Yes | 1–998 characters, no control characters |
+| `text`, `html` | At least one | Up to 250,000 characters each |
+| `idempotencyKey` | Yes | 1–128 characters: letters, digits, `_` and `-` |
+
+`to`, `cc` and `bcc` together hold 1 to 50 recipients for transactional mail and exactly one for marketing. The API doesn't accept arbitrary headers, scheduled sending, templates or several messages in one request.
+
+Receipts may include the message category and your metadata. Workspace billing admins can also see these fields through `GET /api/mail/sending/messages/:id`. Use opaque IDs. Keep personal data, secrets and unsubscribe tokens out of metadata. Keys start with a letter and accept up to 48 ASCII letters, digits, underscores or hyphens. The names `constructor` and `prototype` are reserved. Values accept 1–128 of those characters plus periods and colons.
+
+### One-click unsubscribe
+
+OpenShip Cloud enables newsletters automatically when an active sending plan has a verified domain ready to send through the OpenShip API. This includes mail bundled with compute, shared and dedicated mailboxes, and Sending API plans. Check **Emails → Sending → Workspace queue** for the newsletter limit. Existing workspaces are checked every 15 minutes.
+
+For opted-in subscribers,
+[Newsletters in webmail](/docs/guides/email-webmail/newsletters) manages groups, scheduling and
+personal unsubscribe links for you. If your app manages the list, use the Sending API as shown below.
+Ordinary webmail messages, SMTP and default API sends remain transactional. Keep list fields out
+of password resets, receipts and other transactional messages.
+
+Create a signed, opaque token for one subscriber and one list. In this example, `token` is URL-safe and your app serves both the one-click endpoint and the visible unsubscribe page.
+
+```ts
+await client.mail.send({
+  from: "news@example.com",
+  to: ["alex@example.net"],
+  subject: "December release notes",
+  text: `Read the release notes at https://example.com/releases\nUnsubscribe at https://example.com/preferences/${token}`,
+  category: "marketing",
+  listId: "releases.example.com",
+  unsubscribeUrl: `https://example.com/unsubscribe/${token}`,
+  metadata: { campaign: "release-7", subscriber: "r_123" },
+  idempotencyKey: "release-7-r123",
+});
+```
+
+Use a distinct link for each subscriber and list. Omit credentials, custom ports and fragments. Reuse the exact URL and payload on retries. The mail service adds `List-Unsubscribe` and `List-Unsubscribe-Post` and, when supplied, `List-ID`. The recipient's email provider decides whether to display an unsubscribe button. Always include a visible unsubscribe link in the message.
+
+Your app manages subscriptions. Its [one-click endpoint](https://www.rfc-editor.org/rfc/rfc8058.html) must accept a form POST with `List-Unsubscribe=One-Click` without sign-in, cookies, redirects or confirmation. Accept URL-encoded and multipart forms. Validate the token, remove that subscriber from that list and return a success response even on repeat requests. Check this subscription state before sending again. Keep GET requests read-only because scanners can visit links.
+
+### Attachments and replies
+
+Use the same endpoint for files and replies. For a new conversation, omit `inReplyTo` and `references`. For a reply, append the parent’s Message-ID to its References chain. Each ID must be a bracketed ASCII Message-ID up to 254 characters.
+
+```ts
+import { readFile } from "node:fs/promises";
+import { OpenshipClient } from "openship/client";
+
+const client = new OpenshipClient({
+  baseUrl: "https://api.openship.io",
+  token: process.env.OPENSHIP_MAIL_API_KEY,
+});
+const invoiceBuffer = await readFile("invoice.pdf");
+
+await client.mail.send({
+  from: "billing@example.com",
+  to: ["alex@example.net"],
+  subject: "Re: Your invoice",
+  text: "Your invoice is attached.",
+  inReplyTo: "<original@example.net>",
+  references: ["<original@example.net>"],
+  attachments: [{
+    filename: "invoice.pdf",
+    contentType: "application/pdf",
+    content: invoiceBuffer.toString("base64"),
+    disposition: "attachment",
+  }],
+  idempotencyKey: "invoice-1042-reply",
+});
+```
+
+- Each file needs a nonempty `filename` (up to 255 UTF-8 bytes), a `contentType` without parameters (up to 78 characters) and standard padded Base64 `content`. Omit paths, URLs, data URI prefixes and whitespace.
+- For an inline image, use `disposition: "inline"` and a unique `contentId` like `logo@example.com` (up to 78 characters). Reference it in `html` with `<img src="cid:logo@example.com" alt="Logo">`.
+- OpenShip accepts up to 10 nonempty files, 2 MB each and 5 MB combined before encoding. Keep the full request under 8 MB including encoding and message text. A downstream provider may impose a smaller limit.
+- Validate untrusted uploads before sending. OpenShip rejects dangerous filenames and some active formats, including executables, HTML and SVG. There is no malware scan.
+
+### Send errors
+
+| HTTP | Code | Meaning |
+| --- | --- | --- |
+| 400 | `MAIL_BODY_REQUIRED` | Neither `text` nor `html` was sent |
+| 400 | `MAIL_RECIPIENT_LIMIT` | Fewer than 1 or more than 50 recipients |
+| 400 | `mail_invalid_list`, `mail_invalid_unsubscribe_url` | Check the category, single recipient, list domain and personal HTTPS link |
+| 400 | `mail_invalid_attachment`, `mail_invalid_thread` | Check file metadata, Base64 content and Message-IDs |
+| 401 | `MAIL_KEY_REQUIRED` | The token isn't a send key |
+| 403 | `MAIL_KEY_SCOPE` | The key can't send, or `from` isn't at the key's domain |
+| 403 | `mail_marketing_disabled`, `mail_marketing_paused` | Check the sending plan, domain readiness and workspace queue. Contact support if paused or still unavailable after setup. Never retry a campaign as transactional mail |
+| 403 | `mail_domain_unverified`, `mail_sender_unauthorized`, `mail_tenant_paused`, `mail_not_found` | Sending is unavailable for this domain |
+| 409 | `mail_idempotency_conflict` | The idempotency key was used for a different message |
+| 409 | `mail_direct_keys_active` | Switch to the OpenShip API relay and revoke direct provider keys and SMTP passwords before using attachments |
+| 413 | Message too large | Reduce the file or request size |
+| 429 | `mail_marketing_queue_full` | Pause newsletter submissions for the workspace. Wait for `Retry-After` seconds, then retry with the same idempotency key and payload. |
+| 429 | `mail_throttled` | Wait for `Retry-After` seconds when present. Otherwise back off. Retry with the same idempotency key and payload. |
+| 429 | `mail_quota_exhausted` | Pause until allowance is available. See [Sending limits](#sending-limits). |
+| 503 | `MAIL_UNAVAILABLE` | Temporary failure. Retry with the same idempotency key and payload |
+### When the dashboard test reaches the inbox but an API message goes to spam
+
+**Emails → Sending → Send test email** and `POST /api/mail/send` use the same managed sending service for a given domain. The dashboard sends a fixed plain-text message from `openship@your-domain`. Your app supplies its own sender, subject, and body. A `delivered` receipt means the recipient’s mail server accepted the message. The recipient’s provider decides which folder it goes into.
+
+1. Send a dashboard test to a mailbox you control. Then send the following JSON through your app to the same mailbox. Replace `example.com` in both places with the verified domain and replace the recipient. Use a fresh idempotency key for each new test.
+
+   ```json
+   {
+     "from": "openship@example.com",
+     "to": ["reader@example.org"],
+     "subject": "OpenShip Mail test",
+     "text": "This test email was sent from openship@example.com through the OpenShip Mail dashboard.",
+     "idempotencyKey": "placement-test-001"
+   }
+   ```
+
+2. If both reach the inbox, try your usual From address, then your email template and links, changing one thing per send. This helps narrow down which difference affects placement.
+3. If the matched messages land in different folders, open each in Gmail and choose **More → Show original**. Contact OpenShip support privately with both receipt IDs, send times (including time zone), SPF/DKIM/DMARC results, and the sending IP Gmail recorded. These let support compare signing and delivery routes. Keep API keys, email bodies, and sign-in links private. [How to view the original in Gmail](https://support.google.com/mail/answer/29436)
+
+### Sending limits
+
+Each mail plan has one monthly sending allowance. All sender addresses, mailboxes, domains and API keys on that plan draw from it. Webmail, authenticated SMTP submission through the managed relay, the SDK, and dashboard test messages use the same sending budget. Receiving mail and reading it over IMAP consume no sends.
+
+**One send per recipient, plus 10 extra sends per MB of attachments.** We add the decoded file sizes, including inline images, multiply by 10 per MB (1,048,576 bytes), then round up once per recipient. Message text, headers and Base64 overhead are excluded. This applies to the OpenShip API, managed webmail and the OpenShip SMTP relay.
+
+| Attachments | Recipients | Monthly sends used |
+| --- | ---: | ---: |
+| None | 1 | 1 |
+| Two 0.25 MB files | 1 | 6 |
+| 1 MB | 1 | 11 |
+| 1 MB | 3 | 33 |
+| 5 MB | 1 | 51 |
+
+A plan with 10,000 sends has 8,900 left after 100 single-recipient emails with 1 MB each. Daily limits and individual sender and domain caps count actual recipients. Retrying the same message with the same idempotency key does not use additional sends.
+
+New Compute subscriptions do not include email. Choose a [Mail plan](/email#mail-pricing) for hosted mailboxes or the Sending API.
+
+**Existing Compute subscriptions with Mail** keep their shared mailboxes and sending allowance for one domain. The organization receives the largest eligible allowance once, even with multiple Cloud spaces. These limits also apply to yearly subscriptions. A separate shared mailbox subscription supplies its own limits. A standalone Sending API subscription replaces only the sending allowance.
+
+| Legacy Compute plan | Included mailboxes | Shared storage | Recipients/min | Recipients per rolling 24 hours | Sends per UTC calendar month |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Hobby | 3 | 3 GB | 60 | 500 | 3,000 |
+| Starter | 10 | 10 GB | 120 | 1,500 | 10,000 |
+| Pro | 25 | 25 GB | 240 | 5,000 | 50,000 |
+| Scale | 50 | 50 GB | 360 | 10,000 | 100,000 |
+
+| Mail tier | Recipients/min | Recipients per rolling 24 hours | Shared mailboxes per month (sends) | Sending API per month (sends) |
+| --- | ---: | ---: | ---: | ---: |
+| Solo | 120 | 1,000 | 5,000 | 5,000 |
+| Team | 240 | 2,500 | 40,000 | 25,000 |
+| Business | 360 | 7,500 | 100,000 | 75,000 |
+| Scale | 600 | 20,000 | 300,000 | 200,000 |
+
+The OpenShip API counts all To, Cc and Bcc recipients in a rolling 60-second window. All keys, mailboxes and domains using the same plan share this limit. The workspace also has a separate per-second limit. A temporary throttle returns HTTP 429 with `mail_throttled`. Wait for `Retry-After` and reuse the same payload and idempotency key. An exact retry within the window uses the same slot. A recipient pack increases the monthly allowance only.
+
+In webmail, all campaigns from a mailbox share a maximum of 24 recipients per minute. Newsletters also count toward the plan rate and the workspace newsletter rate, which starts at one recipient per second. Webmail automatically slows down when the API asks it to retry. When the sending allowance runs out, the campaign pauses for review.
+
+The tables show standard allowances. For a purchased or customized plan, check its current policy in **Emails → Sending** or with `GET /api/mail/sending/usage` for that service. Pending sends reserve capacity, accepted sends count toward usage, and released reservations free capacity. The daily window rolls forward as submissions age out. The monthly window resets on the first of the month at 00:00 UTC.
+
+**Emails → Sending → Workspace queue** shows traffic across the workspace’s plans. Switch between all traffic, transactional messages and newsletters. The queue shows waiting recipients, the oldest wait, and how many recipients the provider accepted in the last minute. Delivery failures, bounces and complaints cover the last 24 hours. A newsletter hold can leave transactional mail available. An administrator with `billing:read` can also request `GET /api/mail/sending/queue`. Domain sending keys cannot read the queue.
+
+Mailbox and domain cards report their own usage. An administrator can set an optional monthly cap for a sender address or domain within the plan pool. A cap of zero blocks that identity. Clearing a cap returns the identity to the shared plan allowance. Adding a mailbox, rotating a key, or setting a cap never adds sending credits.
+
+If a send returns HTTP 429, check the selected plan's usage and any sender or domain cap. For a temporary throttle, retry with backoff using the same idempotency key and payload. When a plan reaches its monthly allowance, sending pauses. In **Emails → Sending → Extra sends**, a billing administrator can buy a one-time pack for that plan. The price is $0.50 per 1,000 sends, sold in packs of 2,000 ($1), 10,000 ($5), or 50,000 ($25). A verified payment increases the selected plan’s monthly allowance across all of its addresses. Unused extra sends expire at the end of the UTC calendar month in which payment is confirmed. Daily limits, sender caps, and domain caps still apply. A purchase requires an active plan and explicit checkout each time.
+
+### SDK example
+
+To reuse a default across messages, keep the sender in your app’s configuration and pass it to each send. You can override `fromName` for a particular message, such as `Acme Billing` for an invoice.
+
+```ts
+import { OpenshipClient } from "openship/client";
+
+const client = new OpenshipClient({
+  baseUrl: "https://api.openship.io",
+  token: process.env.OPENSHIP_MAIL_API_KEY,
+});
+
+const defaultSender = {
+  from: "noreply@example.com",
+  fromName: "Acme",
+};
+
+await client.mail.send({
+  ...defaultSender,
+  replyTo: ["support@example.com"],
+  to: ["reader@example.org"],
+  subject: "Welcome",
+  text: "Your account is ready.",
+  idempotencyKey: "welcome-user-123",
+});
+```
+
+## Mail server administration
+
+The **Emails** dashboard also manages domains, mailboxes, DNS health and webmail. Self-hosted setup installs iRedMail on your server over SSH. These operations use a dashboard session or a management credential with the appropriate permissions.
+
+<Callout title="Every route is server-scoped" type="info">
+Most paths carry a `:serverId` (or take one in the body / `?serverId=`). Openship checks that the server
+belongs to your organization on every call — a `mail_server` grants SSH-level reach into the box, so a
+`serverId` outside your org returns `404`, indistinguishable from one that doesn't exist.
+</Callout>
+
+## Start (or resume) setup
+
+Kicks off the iRedMail install wizard against a server and streams progress as
+[Server-Sent Events](https://developer.mozilla.org/en-US/docs/Web/API/Server-sent_events). The wizard is
+idempotent: re-POST with `startStep` to resume from where a previous run stopped (or was gated). Only one
+install may run per instance at a time.
+
+```
+POST /api/mail/setup
+```
+
+<TypeTable
+  type={{
+    serverId: { type: 'string', description: 'The Openship server to install onto.', required: true },
+    domain: { type: 'string', description: 'The mail domain, e.g. example.com. Mail is served from mail.<domain>.', required: true },
+    startStep: { type: 'number', description: 'Step to start/resume from (clamped to 1..total).', default: '1' },
+    config: { type: 'IRedMailConfig', description: 'Optional install config (see below).' },
+  }}
+/>
+
+`config` is an optional `IRedMailConfig`:
+
+<TypeTable
+  type={{
+    adminPassword: { type: 'string', description: 'Password for the postmaster account. Generated if absent.' },
+    storageBackend: { type: "'mariadb' | 'postgresql'", description: 'iRedMail storage backend.', default: "'postgresql'" },
+    prefillSecrets: { type: 'Record<string, string>', description: 'Previously-generated secrets to reuse on a retry, keyed as iRedMail expects (e.g. VMAIL_DB_BIND_PASSWD).' },
+  }}
+/>
+
+```bash
+curl -N -X POST "$OPENSHIP_URL/api/mail/setup" \
+  -H "Authorization: Bearer $OPENSHIP_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"serverId":"srv_123","domain":"example.com"}'
+```
+
+The stream emits `step_start`, `log`, and `step_done` events per step, plus these control events:
+
+- `dns_records` / `dns_pending` — the DKIM step publishes the records you must add, then **holds**. Add the
+  records at your DNS provider and call `POST /api/mail/setup/dns-ack`, then re-POST `/setup` with the
+  `resumeStep` from the event.
+- `ptr_pending` — after DNS is acknowledged, the wizard holds again for reverse-DNS (PTR). Set the PTR record
+  at your VPS provider, call `POST /api/mail/setup/ptr-ack`, and resume.
+- `complete` — carries `domain`, `webmailUrl`, and `adminUrl`.
+- `error` — carries `message` and (when resumable) `resumeStep`.
+
+The terminal `verify_reachability` step reads the target's TCP listener table and then connects from the API
+host to the public-DNS address on 25, 465, 587, and 993. Listener failures and off-box failures remain distinct
+in the result. A measured failure blocks completion and points at both the host firewall and the provider-level
+firewall/security group/security list/NSG; an unavailable probe is returned as a non-blocking warning rather
+than being invented as an outage.
+
+`GET /api/mail/health/:serverId` reuses one public-port sweep for 60 seconds. Pass
+`?refreshReachability=1` after changing firewall rules to force an immediate recheck; concurrent requests are
+still coalesced into one bounded four-port probe.
+
+## Acknowledge DNS / PTR
+
+Both flip a single flag in the on-server state file so the wizard can move past its gate on the next `/setup`
+POST. Both take the same body.
+
+```
+POST /api/mail/setup/dns-ack
+POST /api/mail/setup/ptr-ack
+```
+
+<TypeTable
+  type={{
+    serverId: { type: 'string', description: 'The server whose setup state to update.', required: true },
+  }}
+/>
+
+The same `{ serverId }` body applies to `POST /api/mail/scan`, `POST /api/mail/adopt`,
+`POST /api/mail/setup/cancel`, and `POST /api/mail/setup/reset`.
+
+## Adopt an existing install
+
+If Openship lost its record of a mail server (rebuilt desktop, wiped DB), scan the server, then adopt it —
+no reinstall, nothing changes on the box.
+
+```
+POST /api/mail/scan
+POST /api/mail/adopt
+```
+
+```bash
+# 1. Probe for iRedMail + its on-server state
+curl -X POST "$OPENSHIP_URL/api/mail/scan" \
+  -H "Authorization: Bearer $OPENSHIP_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"serverId":"srv_123"}'
+
+# 2. Re-adopt it (idempotent)
+curl -X POST "$OPENSHIP_URL/api/mail/adopt" \
+  -H "Authorization: Bearer $OPENSHIP_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"serverId":"srv_123"}'
+```
+
+## Rotate the postmaster password
+
+```
+POST /api/mail/credentials/postmaster
+```
+
+<TypeTable
+  type={{
+    serverId: { type: 'string', description: 'The mail server.', required: true },
+    password: { type: 'string', description: 'New password (minimum 12 characters).', required: true },
+  }}
+/>
+
+## Add a mail domain
+
+```
+POST /api/mail/admin/:serverId/domains
+```
+
+<TypeTable
+  type={{
+    domain: { type: 'string', description: 'The domain to add, e.g. example.com.', required: true },
+    description: { type: 'string', description: 'Free-text label for the domain.' },
+    maxMailboxes: { type: 'number', description: 'Cap on mailboxes for this domain.' },
+    maxAliases: { type: 'number', description: 'Cap on aliases for this domain.' },
+    defaultQuotaMB: { type: 'number', description: 'Default per-mailbox quota (MB).' },
+  }}
+/>
+
+`PATCH /api/mail/admin/:serverId/domains/:domain` accepts the same fields (all optional) plus
+`active` (boolean).
+
+```bash
+curl -X POST "$OPENSHIP_URL/api/mail/admin/srv_123/domains" \
+  -H "Authorization: Bearer $OPENSHIP_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"domain":"example.com","defaultQuotaMB":2048}'
+```
+
+## Create a mailbox
+
+```
+POST /api/mail/admin/:serverId/mailboxes
+```
+
+<TypeTable
+  type={{
+    localPart: { type: 'string', description: 'The part before the @, e.g. alice.', required: true },
+    domain: { type: 'string', description: 'An existing mail domain on this server.', required: true },
+    password: { type: 'string', description: 'Initial mailbox password.', required: true },
+    name: { type: 'string', description: 'Display name.' },
+    quotaMB: { type: 'number', description: 'Mailbox quota (MB).' },
+  }}
+/>
+
+`PATCH /api/mail/admin/:serverId/mailboxes/:email` accepts `name`, `password`, `quotaMB`, and `active`
+(all optional). `DELETE` soft-deletes by default; add `?hard=true` to purge the maildir.
+
+```bash
+curl -X POST "$OPENSHIP_URL/api/mail/admin/srv_123/mailboxes" \
+  -H "Authorization: Bearer $OPENSHIP_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"localPart":"alice","domain":"example.com","password":"a-strong-password"}'
+```
+
+## Configure backups
+
+Plugs the mail server into the general [backup system](/docs/api/backups) — pick a destination and what to
+capture. Requires an existing backup destination in your organization.
+
+```
+POST /api/mail/admin/:serverId/backup-policy
+```
+
+<TypeTable
+  type={{
+    destinationId: { type: 'string', description: 'An existing backup destination in your org.', required: true },
+    messageData: { type: 'boolean', description: "Include mailbox message data (maildirs).", default: 'false' },
+    keys: { type: 'boolean', description: 'Include keys/secrets (DKIM keys, config).', default: 'true' },
+    cronExpression: { type: 'string | null', description: 'Schedule; null for manual only.' },
+    retainCount: { type: 'number | null', description: 'Keep the newest N runs.' },
+    retainDays: { type: 'number | null', description: 'Keep runs younger than N days.' },
+  }}
+/>
+
+## Send a test email
+
+```
+POST /api/mail/admin/:serverId/test-email
+```
+
+<TypeTable
+  type={{
+    to: { type: 'string', description: 'Recipient address.', required: true },
+    fromDomain: { type: 'string', description: 'Sender domain (defaults to the primary install domain).' },
+  }}
+/>
+
+## Deploy webmail
+
+Installs the **webmail** app from the app catalog, pointed at this mail server's IMAP/SMTP, then queues a
+deployment and starts it. Returns `{ deploymentId, projectId }` so the dashboard can redirect to
+`/build/[deploymentId]`. Re-deploying an existing webmail reuses its project (and its stored sessions).
+
+The IMAP/SMTP backend is derived from the mail server — `mail.<domain>` on 993/465 — so there is nothing
+to configure here. To point a webmail at a mailbox host you run elsewhere, install the `webmail` app from
+`/apps` (or use `POST /api/mail/webmail/deploy-external`) instead.
+
+```
+POST /api/mail/webmail/deploy-project
+```
+
+<TypeTable
+  type={{
+    mailServerId: { type: 'string', description: 'The mail server this webmail fronts.', required: true },
+    hostname: { type: 'string', description: 'Fully-qualified hostname to serve webmail at.', required: true },
+    target: { type: 'object', description: 'Where to deploy — see below.', required: true },
+    reconnectProjectId: {
+      type: 'string',
+      description: 'Explicitly reconnect an existing catalog webmail when the mail registration lost its link. Choose an ID from status.webmailRecoveryCandidates.',
+    },
+    replaceLegacy: {
+      type: 'boolean',
+      description: 'Consent to replace a pre-catalog webmail. Only needed after a 409 LEGACY_WEBMAIL.',
+    },
+  }}
+/>
+
+`target` is one of:
+
+- `{ "kind": "self", "serverId": "srv_123" }` — self-hosted on one of your Openship servers.
+- `{ "kind": "cloud", "serverId": "srv_managed" }` — on a selected managed Openship Cloud server.
+
+Both targets need a real server ID. Use `GET /api/system/servers/destinations` to list accessible servers.
+For a Cloud server that is not connected to this installation yet, use
+`POST /api/system/servers/managed/connect` and pass its returned **local** `serverId` here. The dashboard
+uses the same connection flow. A missing Cloud destination is refused before creating a webmail project.
+Redeploying an existing managed webmail preserves its server binding; moving it to another server requires
+the normal project migration flow.
+
+```bash
+curl -X POST "$OPENSHIP_URL/api/mail/webmail/deploy-project" \
+  -H "Authorization: Bearer $OPENSHIP_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"mailServerId":"srv_123","hostname":"mail.example.com","target":{"kind":"self","serverId":"srv_123"}}'
+```
+
+### Reconnecting an existing webmail
+
+Forgetting and re-adopting a mail server can leave its catalog webmail running
+with a missing control-plane link. `mail.getStatus({ serverId })` returns
+`webmailRecoveryCandidates` for accessible, unlinked catalog apps on that mail
+server which already route its `mail.<domain>` hostname. Reading status grants
+no routing rights.
+
+Choose the existing app in **Emails → Deploy webmail**, then press **Reconnect
+and deploy**. With the SDK, pass its `projectId` as `reconnectProjectId` to
+`mail.deployWebmail(input)`; the CLI accepts the same input through
+`mail webmail deploy reconnect.json`. Keep the app's existing server and mail hostname
+for this recovery. It reuses the project, service, generated credentials and
+persistent volumes, and restores the link before queuing deployment. The mail
+certificate record stays owned by the mail service.
+
+An omitted selection returns `WEBMAIL_RECONNECT_REQUIRED` when a recoverable
+app exists. `WEBMAIL_LINK_CHANGED` means another operation changed the link;
+refresh status and review the current app before retrying. A project from
+another organization, another mail server's linked app, or a different
+destination cannot be adopted through this path.
+
+### Replacing a pre-catalog webmail
+
+Openship 0.6.1 and earlier shipped webmail as a prebuilt bundle rather than an image. Those installs can't be
+redeployed — they have to be **replaced** by the catalog app. `GET /api/mail/status` reports one as
+`webmail.legacy: true`, and a deploy over it is refused with `409` and `"code": "LEGACY_WEBMAIL"` until you
+retry the same request with `replaceLegacy: true`.
+
+The replace tears the old project down — container, routes, host state directory, project row — and then
+installs the webmail app at the same hostname. Mailboxes, mail data and every message live on the mail server
+and are untouched; the old webmail's sign-in sessions and per-user settings are not, so everyone signs in
+again. If the old install can't be removed, nothing is installed and the existing webmail keeps running.
+
+## Errors
+
+<Callout title="503 — MAIL_STATUS_UNAVAILABLE" type="warn">
+`GET /api/mail/status` could not read the server's saved setup state. Preserve any last-known
+details and retry the read; this response does not mean mail is stopped or uninstalled.
+If the saved state was read but the live engine check failed, the response instead keeps that
+state, omits `engine`, and includes `observationError`. Treat engine health as unknown.
+</Callout>
+
+<Callout title="404 — Not available" type="error">
+Self-hosted installation routes require an instance with `CLOUD_MODE` off. OpenShip Cloud customers provision mail through **Emails**.
+</Callout>
+
+<Callout title="404 — Server not found" type="error">
+The `:serverId` doesn't belong to your organization (or doesn't exist). List your mail servers with
+`GET /api/mail/servers` to get valid IDs.
+</Callout>
+
+<Callout title="409 — Setup already running" type="warn">
+Only one install runs per instance at a time, and per-server writes (reset, postmaster rotation) are refused
+while its setup is active. Wait for it to finish, or cancel it with `POST /api/mail/setup/cancel`.
+</Callout>
+
+<Callout title="409 — LEGACY_WEBMAIL" type="warn">
+The webmail linked to this mail server predates the catalog app, so it can only be replaced. Retry the same
+`deploy-project` call with `replaceLegacy: true` once you've confirmed the operator accepts losing the old
+webmail's sessions and per-user settings.
+</Callout>
+
+<Callout title="502 — Scan / adopt failed" type="warn">
+Openship couldn't reach the server over SSH, or the probe threw. Check the server is online and its SSH
+credentials are valid, then retry.
+</Callout>
+
+## Operations
+
+## SDK and CLI
+
+The remote SDK exposes `client.mail`; its methods below cover setup, health and administration through
+the same server permissions as the dashboard. Certificate renewal uses the existing edge pipeline.
+
+```ts
+const certificate = await client.mail.getCertificate("srv_mail");
+await client.mail.updateCertificate("srv_mail", { autoRenew: true });
+const domains = await client.mail.listDomains("srv_mail");
+const mailboxes = await client.mail.listMailboxes("srv_mail", { domain: "example.com" });
+```
+
+`client.mail.setup(input)` returns the existing event stream. Observe its completion or DNS/PTR
+checkpoint before continuing. The CLI supplies `mail setup`, `mail domain`, `mail mailbox`, `mail alias`,
+`mail relay`, `mail certificate`, `mail backup`, `mail inbound`, `mail component` and `mail webmail`.
+Use `--schema` for JSON configuration commands. Mail is a remote, self-hosted feature.
+
+{/* api-operations:start */}
+
+### HTTP endpoints
+
+| Operation | SDK | REST API |
+| --- | --- | --- |
+| List all setup steps and the total count. | `mail.getSteps()`<br />Remote client | `GET /api/mail/steps`<br />`mail_server:read` · Self-hosted |
+| Current setup progress for a server (rendered from its on-server state file). | `mail.getStatus(input?)`<br />Remote client | `GET /api/mail/status`<br />`mail_server:read` · Self-hosted |
+| List every server Openship has provisioned (or is provisioning) mail on. | `mail.listServers()`<br />Remote client | `GET /api/mail/servers`<br />`mail_server:list` · Self-hosted |
+| Probe a server for an existing iRedMail install + its on-server state (read-only). | `mail.scan(input)`<br />Remote client | `POST /api/mail/scan`<br />`mail_server:write` · Self-hosted |
+| Re-adopt a scanned server whose orchestrator state was lost. | `mail.adopt(input)`<br />Remote client | `POST /api/mail/adopt`<br />`mail_server:write` · Self-hosted |
+| Cancel the running setup. | `mail.cancelSetup()`<br />Remote client | `POST /api/mail/setup/cancel`<br />`mail_server:write` · Self-hosted |
+| Mark DNS (DKIM) records as configured, releasing the DNS gate. | `mail.acknowledgeDns(input)`<br />Remote client | `POST /api/mail/setup/dns-ack`<br />`mail_server:write` · Self-hosted |
+| Mark reverse-DNS (PTR) as configured, releasing the PTR gate. | `mail.acknowledgePtr(input)`<br />Remote client | `POST /api/mail/setup/ptr-ack`<br />`mail_server:write` · Self-hosted |
+| Wipe the on-server state file (does not touch iRedMail). | `mail.resetSetup(input)`<br />Remote client | `POST /api/mail/setup/reset`<br />`mail_server:admin` · Self-hosted |
+| Rotate the postmaster account password. | `mail.setPostmasterPassword(input)`<br />Remote client | `POST /api/mail/credentials/postmaster`<br />`mail_server:admin` · Self-hosted |
+| List deploy-target options (self-hosted servers / cloud). | `mail.getWebmailTargets(input)`<br />Remote client | `GET /api/mail/webmail/targets`<br />`mail_server:read` · Self-hosted |
+| Install or redeploy webmail; reconnectProjectId explicitly recovers an existing app after its mail-server link was lost. | `mail.deployWebmail(input)`<br />Remote client | `POST /api/mail/webmail/deploy-project`<br />`mail_server:write` · Self-hosted |
+| Deploy webmail for an external mail server. | `mail.deployExternalWebmail(input)`<br />Remote client | `POST /api/mail/webmail/deploy-external`<br />`mail_server:write` · Self-hosted |
+| Stop managing a server (drops the DB row only; leaves the stack + state file intact). | `mail.forget(id)`<br />Remote client | `DELETE /api/mail/servers/:serverId`<br />`mail_server:admin` · Self-hosted |
+| Mail daemons, outbound delivery, and cached public-port reachability (TCP 25/465/587/993). | `mail.getHealth(id, input?)`<br />Remote client | `GET /api/mail/health/:serverId`<br />`mail_server:read` · Self-hosted |
+| Read the mail certificate, SMTP/IMAP TLS checks and automatic renewal settings. | `mail.getCertificate(id)`<br />Remote client | `GET /api/mail/admin/:serverId/certificate`<br />`mail_server:read` · Self-hosted |
+| Recheck the certificate on disk and served by SMTP/IMAP without issuing a certificate or sending email. | `mail.checkCertificate(id)`<br />Remote client | `POST /api/mail/admin/:serverId/certificate/check`<br />`mail_server:write` · Self-hosted |
+| Renew a due mail certificate through Openship Edge and reload Postfix/Dovecot, reusing a still-valid certificate and repairing its service configuration. | `mail.renewCertificate(id)`<br />Remote client | `POST /api/mail/admin/:serverId/certificate/renew`<br />`mail_server:admin` · Self-hosted |
+| Set `autoRenew` to enable or disable automatic mail certificate renewal. Monitoring continues when renewal is disabled. | `mail.updateCertificate(id, input)`<br />Remote client | `PATCH /api/mail/admin/:serverId/certificate`<br />`mail_server:admin` · Self-hosted |
+| List mail domains on the server. | `mail.listDomains(id)`<br />Remote client | `GET /api/mail/admin/:serverId/domains`<br />`mail_server:read` |
+| Add a mail domain. | `mail.createDomain(id, input)`<br />Remote client | `POST /api/mail/admin/:serverId/domains`<br />`mail_server:write` |
+| List additional domains whose DNS is still pending. | `mail.pendingDomainDns(id)`<br />Remote client | `GET /api/mail/admin/:serverId/domains-dns/pending`<br />`mail_server:read` |
+| List mailboxes in a domain. | `mail.listMailboxes(id, input)`<br />Remote client | `GET /api/mail/admin/:serverId/mailboxes`<br />`mail_server:read` |
+| Create a mailbox. | `mail.createMailbox(id, input)`<br />Remote client | `POST /api/mail/admin/:serverId/mailboxes`<br />`mail_server:write` |
+| Rotate the platform mailbox credential. | `mail.rotatePlatformMailbox(id)`<br />Remote client | `POST /api/mail/admin/:serverId/platform-mailbox/rotate`<br />`mail_server:admin` · Self-hosted |
+| List mail aliases on a server. | `mail.listAliases(id, input)`<br />Remote client | `GET /api/mail/admin/:serverId/aliases`<br />`mail_server:read` |
+| Create a mail alias. | `mail.createAlias(id, input)`<br />Remote client | `POST /api/mail/admin/:serverId/aliases`<br />`mail_server:write` |
+| Aggregate counts (domains, mailboxes, storage). | `mail.getStats(id)`<br />Remote client | `GET /api/mail/admin/:serverId/stats`<br />`mail_server:read` |
+| The mail server's backup policy (or `null`). | `mail.getBackupPolicy(id)`<br />Remote client | `GET /api/mail/admin/:serverId/backup-policy`<br />`mail_server:read` · Self-hosted |
+| Create or update the backup policy. | `mail.saveBackupPolicy(id, input)`<br />Remote client | `POST /api/mail/admin/:serverId/backup-policy`<br />`mail_server:admin` · Self-hosted |
+| Recent backup runs for the mail server. | `mail.listBackupRuns(id)`<br />Remote client | `GET /api/mail/admin/:serverId/backup-runs`<br />`mail_server:read` · Self-hosted |
+| Live DNS health scan (MX/SPF/DKIM/DMARC/PTR). | `mail.scanDns(id, input?)`<br />Remote client | `GET /api/mail/admin/:serverId/dns-scan`<br />`mail_server:read` |
+| Read outbound relay configuration. | `mail.getRelay(id)`<br />Remote client | `GET /api/mail/admin/:serverId/relay`<br />`mail_server:read` · Self-hosted |
+| Configure an outbound relay. | `mail.configureRelay(id, input)`<br />Remote client | `POST /api/mail/admin/:serverId/relay`<br />`mail_server:admin` · Self-hosted |
+| Remove outbound relay configuration. | `mail.removeRelay(id)`<br />Remote client | `DELETE /api/mail/admin/:serverId/relay`<br />`mail_server:admin` · Self-hosted |
+| Send a test email from the server. | `mail.sendTestEmail(id, input)`<br />Remote client | `POST /api/mail/admin/:serverId/test-email`<br />`mail_server:write` · Self-hosted |
+| Restart every mail component. | `mail.restartComponents(id)`<br />Remote client | `POST /api/mail/admin/:serverId/components/restart-all`<br />`mail_server:admin` · Self-hosted |
+| List inbound mail rules. | `mail.listInboundRules(id)`<br />Remote client | `GET /api/mail/admin/:serverId/inbound-rules`<br />`mail_server:read` · Self-hosted |
+| Create an inbound mail rule. | `mail.createInboundRule(id, input)`<br />Remote client | `POST /api/mail/admin/:serverId/inbound-rules`<br />`mail_server:write` · Self-hosted |
+| Evaluate a message against inbound mail rules. | `mail.testInboundRules(id)`<br />Remote client | `POST /api/mail/admin/:serverId/inbound-rules/test`<br />`mail_server:write` · Self-hosted |
+| Get one domain's config. | `mail.getDomain(parentId, id)`<br />Remote client | `GET /api/mail/admin/:serverId/domains/:domain`<br />`mail_server:read` |
+| Update a domain (quotas, limits, active flag). | `mail.updateDomain(parentId, id, input)`<br />Remote client | `PATCH /api/mail/admin/:serverId/domains/:domain`<br />`mail_server:write` |
+| Delete a domain (add `?cascade=true` to remove its mailboxes too). | `mail.removeDomain(parentId, id, input?)`<br />Remote client | `DELETE /api/mail/admin/:serverId/domains/:domain`<br />`mail_server:admin` |
+| Count mailboxes/aliases that depend on a domain. | `mail.domainDependents(parentId, id)`<br />Remote client | `GET /api/mail/admin/:serverId/domains/:domain/dependents`<br />`mail_server:read` |
+| DNS records + publish state for an additional domain. | `mail.getDomainDns(parentId, id)`<br />Remote client | `GET /api/mail/admin/:serverId/domains/:domain/dns`<br />`mail_server:read` |
+| Confirm a domain's DNS records are published. | `mail.acknowledgeDomainDns(parentId, id)`<br />Remote client | `POST /api/mail/admin/:serverId/domains/:domain/dns/acknowledge`<br />`mail_server:write` |
+| Preview the mail domain's DNS records. | `mail.planDomainDns(parentId, id, input?)`<br />Remote client | `GET /api/mail/admin/:serverId/domains/:domain/dns/plan`<br />`mail_server:read` |
+| Apply the mail domain's DNS plan through a configured provider. | `mail.applyDomainDns(parentId, id, input)`<br />Remote client | `POST /api/mail/admin/:serverId/domains/:domain/dns/apply`<br />`mail_server:write` |
+| Get one mailbox. | `mail.getMailbox(parentId, id)`<br />Remote client | `GET /api/mail/admin/:serverId/mailboxes/:email`<br />`mail_server:read` |
+| Update a mailbox (name, password, quota, active). | `mail.updateMailbox(parentId, id, input)`<br />Remote client | `PATCH /api/mail/admin/:serverId/mailboxes/:email`<br />`mail_server:write` |
+| Delete a mailbox (add `?hard=true` to purge its maildir; default is a soft delete). | `mail.removeMailbox(parentId, id, input?)`<br />Remote client | `DELETE /api/mail/admin/:serverId/mailboxes/:email`<br />`mail_server:admin` |
+| Update a mail alias. | `mail.updateAlias(parentId, id, input)`<br />Remote client | `PATCH /api/mail/admin/:serverId/aliases/:id`<br />`mail_server:write` |
+| Remove a mail alias. | `mail.removeAlias(parentId, id)`<br />Remote client | `DELETE /api/mail/admin/:serverId/aliases/:id`<br />`mail_server:admin` |
+| Update an inbound mail rule. | `mail.updateInboundRule(parentId, id, input)`<br />Remote client | `PATCH /api/mail/admin/:serverId/inbound-rules/:ruleId`<br />`mail_server:write` · Self-hosted |
+| Remove an inbound mail rule. | `mail.removeInboundRule(parentId, id)`<br />Remote client | `DELETE /api/mail/admin/:serverId/inbound-rules/:ruleId`<br />`mail_server:write` · Self-hosted |
+| Read Fail2ban jails, counters, banned IPs, inspection time and management capability. Optional `jail` filters the read; failed or incomplete reads are unavailable, never an empty ban list. Self-hosted mail only. | `mail.fail2banStatus(id, input?)`<br />Remote client | `GET /api/mail/admin/:serverId/fail2ban/status`<br />`mail_server:read` · Self-hosted |
+| Ban one IPv4 or IPv6 address in the explicitly named jail. Requires mail-server administrator access. Read available jails before applying. | `mail.fail2banBan(id, input)`<br />Remote client | `POST /api/mail/admin/:serverId/fail2ban/ban`<br />`mail_server:admin` · Self-hosted |
+| Unban one IPv4 or IPv6 address from a named jail, or from all jails when jail is omitted. Requires mail-server administrator access; command options and address ranges are rejected. | `mail.fail2banUnban(id, input)`<br />Remote client | `POST /api/mail/admin/:serverId/fail2ban/unban`<br />`mail_server:admin` · Self-hosted |
+| Tail a component's logs. | `mail.componentLogs(parentId, id, input?)`<br />Remote client | `GET /api/mail/admin/:serverId/components/:key/logs`<br />`mail_server:read` · Self-hosted |
+| Run an action (`start`/`stop`/`restart`/…) on one component. | `mail.componentAction(parentId, id, input)`<br />Remote client | `POST /api/mail/admin/:serverId/components/:key/:action`<br />`mail_server:admin` · Self-hosted |
+| Start or resume the install wizard — returns an SSE stream. | `mail.setup(value, options?)`<br />Remote client | `POST /api/mail/setup`<br />`mail_server:write` · Self-hosted |
+
+### Managed sending
+
+| Operation | SDK | REST API |
+| --- | --- | --- |
+| Send transactional or approved list mail with a domain-scoped OpenShip API key. The response confirms acceptance for delivery. | `mail.send(input, options?)`<br />Remote client | `POST /api/mail/send`<br />`mail_sender:write` |
+| Receive signed newsletter pause events for one workspace. | HTTP only | `POST /api/mail/marketing-webhook/:namespace`<br />`Handler authentication` |
+| Check managed sending for a hosted mailbox domain. | HTTP only | `GET /api/mail/managed/:serverId/sending/:id`<br />`billing:admin` |
+| Connect the verified sender domain to the mail service. | HTTP only | `POST /api/mail/managed/:serverId/sending/:id`<br />`billing:admin` |
+| Disable API delivery for native submissions on a linked server. | HTTP only | `DELETE /api/mail/managed/:serverId/sending/:id/api-relay`<br />`billing:admin` |
+| Read the API relay state for a linked server. | HTTP only | `GET /api/mail/managed/:serverId/sending/:id/api-relay`<br />`billing:admin` |
+| Enable the API relay for native submissions on a linked server. | HTTP only | `POST /api/mail/managed/:serverId/sending/:id/api-relay`<br />`billing:admin` |
+| Route authenticated SMTP submissions through the OpenShip API relay on a linked server. | HTTP only | `POST /api/mail/managed/:serverId/sending/:id/smtp`<br />`billing:admin` |
+| Set or clear a domain’s monthly recipient cap. | HTTP only | `PUT /api/mail/sending/caps/domains`<br />`billing:admin` |
+| Set or clear an address’s monthly recipient cap. | HTTP only | `PUT /api/mail/sending/caps/senders`<br />`billing:admin` |
+| List the workspace’s sending domains. | HTTP only | `GET /api/mail/sending/domains`<br />`mail_sender:admin` |
+| Register a sender domain and retrieve its verification requirements. | HTTP only | `POST /api/mail/sending/domains`<br />`mail_sender:admin` |
+| Release a sender domain from the workspace. | HTTP only | `DELETE /api/mail/sending/domains/:id`<br />`billing:admin` |
+| Read a sending domain and its DNS verification state. | HTTP only | `GET /api/mail/sending/domains/:id`<br />`mail_sender:admin` |
+| Issue a send-only OpenShip API key for a verified domain. | HTTP only | `POST /api/mail/sending/domains/:id/key`<br />`mail_sender:admin` |
+| Preview the sender domain’s DNS records against the workspace’s connected provider. | HTTP only | `POST /api/mail/sending/domains/:id/dns/plan`<br />`mail_sender:admin` |
+| Apply the sender domain’s DNS records using the workspace’s connected provider. | HTTP only | `POST /api/mail/sending/domains/:id/dns/apply`<br />`mail_sender:admin` |
+| Read the hosted mailbox SMTP login settings and list any previous device credentials. Requires a signed-in mail service and billing administrator. | HTTP only | `GET /api/mail/managed/services/:serverId/mailboxes/:email/smtp-passwords`<br />`billing:admin` |
+| Retired. Returns HTTP 409. Use the mailbox login on the managed SMTP server. | HTTP only | `POST /api/mail/managed/services/:serverId/mailboxes/:email/smtp-passwords`<br />`billing:admin` |
+| Revoke the named device credential after checking that its sender and domain belong to this mailbox. | HTTP only | `DELETE /api/mail/managed/services/:serverId/mailboxes/:email/smtp-passwords/:id`<br />`billing:admin` |
+| Retired. Returns HTTP 409. Enable the API relay on the linked installation. | HTTP only | `POST /api/mail/sending/domains/:id/smtp-key`<br />`billing:admin` |
+| Submit a test message from a verified sender domain. | HTTP only | `POST /api/mail/sending/domains/:id/test-email`<br />`billing:admin` |
+| Recheck the domain’s DNS verification records. | HTTP only | `POST /api/mail/sending/domains/:id/verify`<br />`mail_sender:admin` |
+| List mail API keys for the selected plan. | HTTP only | `GET /api/mail/sending/keys`<br />`mail_sender:admin` |
+| Revoke a mail API key. | HTTP only | `DELETE /api/mail/sending/keys/:id`<br />`mail_sender:admin` |
+| Read a submitted message’s delivery receipt. | HTTP only | `GET /api/mail/sending/messages/:id`<br />`billing:admin` |
+| Open a one-time checkout for extra sends on the selected plan. Send the pack size in thousands and a UUID v4 purchaseId. Reuse that purchaseId when retrying the same checkout. | HTTP only | `POST /api/mail/sending/recipient-packs`<br />`billing:admin` |
+| Read the purchase state, credited sends, and UTC allowance month for this plan’s pack. Use the mailPack ID from the checkout return URL. | HTTP only | `GET /api/mail/sending/recipient-packs/:id`<br />`billing:admin` |
+| Read the workspace sending queue, newsletter capacity and delivery outcomes. | HTTP only | `GET /api/mail/sending/queue`<br />`mail_sender:read` |
+| Read the selected plan’s sending usage. | HTTP only | `GET /api/mail/sending/usage`<br />`mail_sender:read` |
+| Read accepted and pending recipients and caps by domain. | HTTP only | `GET /api/mail/sending/usage/domains`<br />`mail_sender:read` |
+| Read accepted and pending recipients and caps by sender. | HTTP only | `GET /api/mail/sending/usage/senders`<br />`mail_sender:read` |
+
+### Worker administration
+
+| Operation | SDK | REST API |
+| --- | --- | --- |
+| Issue scoped worker access for a shared mailbox service. | HTTP only | `POST /api/mail/admin/:serverId/tenant-access`<br />`mail_server:admin` · Self-hosted |
+| Create a provider-verified inbox domain for an enrolled tenant with the enrolling operator credential. | HTTP only | `POST /api/mail/admin/:serverId/tenant-access/:mailTenant/:serviceId/domains`<br />`mail_server:admin` · Self-hosted |
+| Read the verified sign-in route of the Webmail app linked to this dedicated mail server. | HTTP only | `GET /api/mail/admin/:serverId/webmail/login-route`<br />`mail_server:read` · Self-hosted |
+| Set the hosting placement for the linked webmail installation. | HTTP only | `PUT /api/mail/admin/:serverId/webmail/hosting`<br />`mail_server:admin` · Self-hosted |
+| Read the dedicated mail engine’s SMTP relay configuration for its installation domain. | HTTP only | `GET /api/mail/admin/:serverId/smtp/sending/:domain`<br />`mail_server:admin` · Self-hosted |
+| Configure the dedicated engine to submit mail using a domain-scoped send key. | HTTP only | `PUT /api/mail/admin/:serverId/smtp/sending/:domain`<br />`mail_server:admin` · Self-hosted |
+| Read webmail’s managed sending configuration for this domain. | HTTP only | `GET /api/mail/admin/:serverId/webmail/sending/:domain`<br />`mail_server:admin` · Self-hosted |
+| Install the domain’s managed sending configuration in webmail. | HTTP only | `PUT /api/mail/admin/:serverId/webmail/sending/:domain`<br />`mail_server:admin` · Self-hosted |
+
+### Hosted mail
+
+| Operation | SDK | REST API |
+| --- | --- | --- |
+| Resolve the webmail sign-in URL for a hosted mailbox domain. | HTTP only | `GET /api/mail/discovery`<br />`Handler authentication` |
+| Read the workspace’s mail entitlement and available services. | HTTP only | `GET /api/mail/managed`<br />`mail_server:list` |
+| Activate mailbox hosting in the selected placement. | HTTP only | `POST /api/mail/managed`<br />`billing:admin` |
+| Cancel an unused VM mail reservation. | HTTP only | `DELETE /api/mail/managed/:serverId/reservation`<br />`billing:admin` |
+| List the workspace’s mail plans and the mailbox services the caller can open. | HTTP only | `GET /api/mail/managed/plans`<br />`mail_server:list` |
+| Read the selected mail service and its provisioning state. | HTTP only | `GET /api/mail/managed/services/:serverId`<br />`mail_server:list` |
+| Open mailbox domain setup for the dedicated grant. Repeated requests use the same mail service. | HTTP only | `POST /api/mail/managed/reservation/inbox-setup`<br />`billing:admin` |
+| Once the dedicated mail engine is ready, open its Webmail App installer or manage its installed webmail address. | HTTP only | `POST /api/mail/managed/services/:serverId/webmail-app`<br />`mail_server:admin` |
+| Save the Webmail App address for the organization's dedicated mail grant. | HTTP only | `PUT /api/mail/managed/reservation/webmail-address`<br />`billing:admin` |
+| Save or resume a webmail address on a legacy dedicated order. New installations choose their address in the Apps installer. | HTTP only | `PUT /api/mail/managed/services/:serverId/webmail-address`<br />`mail_server:admin` |
+| Save a dedicated mailbox domain with `draft: true`. To enable sending, include its workspace `senderId` on both save and verification requests (requires `billing:admin`). Verification checks domain ownership, the host AAAA, and any requested sending records before installation. | HTTP only | `PUT /api/mail/managed/services/:serverId/inbox-domain`<br />`mail_server:admin` |
+| Preview ownership, dedicated setup, or receiving records using the workspace’s connected DNS provider. | HTTP only | `POST /api/mail/managed/services/:serverId/inbox-domain/dns/plan`<br />`mail_server:admin` |
+| Read a hosted domain’s DNS records for provider setup on a linked instance. Requires an active mailbox entitlement. | HTTP only | `GET /api/mail/admin/:serverId/domains/:domain/dns/records`<br />`mail_server:write` |
+| Read the records for the specified inbox domain and setup stage. | HTTP only | `POST /api/mail/managed/services/:serverId/inbox-domain/dns/records`<br />`mail_server:admin` |
+| Publish the ownership proof, dedicated VM setup records, or receiving records for the selected stage. | HTTP only | `POST /api/mail/managed/services/:serverId/inbox-domain/dns/apply`<br />`mail_server:admin` |
+| Start checkout for a shared mailbox plan, sending allowance, or dedicated mail server. | HTTP only | `POST /api/mail/managed/checkout`<br />`billing:admin` |
+| Cancel a pending email checkout. | HTTP only | `POST /api/mail/managed/checkout/cancel`<br />`billing:admin` |
+| Read the current plan change. | HTTP only | `GET /api/mail/managed/plans/:id/change`<br />`billing:read` |
+| Confirm a quoted plan change. | HTTP only | `POST /api/mail/managed/plans/:id/change`<br />`billing:admin` |
+| Look up a specific plan change. | HTTP only | `GET /api/mail/managed/plans/:id/change/:changeId`<br />`billing:read` |
+| Cancel a pending plan change. | HTTP only | `POST /api/mail/managed/plans/:id/change/cancel`<br />`billing:admin` |
+| Preview the terms of changing a mail plan. | HTTP only | `POST /api/mail/managed/plans/:id/change/preview`<br />`billing:admin` |
+| Open the workspace email billing portal. | HTTP only | `POST /api/mail/managed/portal`<br />`billing:admin` |
+| Cancel a pending dedicated server checkout. | HTTP only | `POST /api/mail/managed/services/:serverId/cancel`<br />`billing:admin` |
+| Open the selected dedicated server’s billing portal. | HTTP only | `POST /api/mail/managed/services/:serverId/portal`<br />`billing:admin` |
+| Resume a pending dedicated server checkout. | HTTP only | `POST /api/mail/managed/services/:serverId/resume`<br />`billing:admin` |
+
+### Tenant-scoped worker endpoints
+
+| Operation | SDK | REST API |
+| --- | --- | --- |
+| List mail aliases on a server. | HTTP only | `GET /api/mail/tenants/:mailTenant/admin/:serverId/aliases`<br />`mail_server:read` · Self-hosted |
+| Create a mail alias. | HTTP only | `POST /api/mail/tenants/:mailTenant/admin/:serverId/aliases`<br />`mail_server:write` · Self-hosted |
+| Remove a mail alias. | HTTP only | `DELETE /api/mail/tenants/:mailTenant/admin/:serverId/aliases/:id`<br />`mail_server:admin` · Self-hosted |
+| Update a mail alias. | HTTP only | `PATCH /api/mail/tenants/:mailTenant/admin/:serverId/aliases/:id`<br />`mail_server:write` · Self-hosted |
+| Live DNS health scan (MX/SPF/DKIM/DMARC/PTR). | HTTP only | `GET /api/mail/tenants/:mailTenant/admin/:serverId/dns-scan`<br />`mail_server:read` · Self-hosted |
+| List mail domains on the server. | HTTP only | `GET /api/mail/tenants/:mailTenant/admin/:serverId/domains`<br />`mail_server:read` · Self-hosted |
+| Add a mail domain. | HTTP only | `POST /api/mail/tenants/:mailTenant/admin/:serverId/domains`<br />`mail_server:write` · Self-hosted |
+| List additional domains whose DNS is still pending. | HTTP only | `GET /api/mail/tenants/:mailTenant/admin/:serverId/domains-dns/pending`<br />`mail_server:read` · Self-hosted |
+| Delete a domain (add `?cascade=true` to remove its mailboxes too). | HTTP only | `DELETE /api/mail/tenants/:mailTenant/admin/:serverId/domains/:domain`<br />`mail_server:admin` · Self-hosted |
+| Get one domain's config. | HTTP only | `GET /api/mail/tenants/:mailTenant/admin/:serverId/domains/:domain`<br />`mail_server:read` · Self-hosted |
+| Update a domain (quotas, limits, active flag). | HTTP only | `PATCH /api/mail/tenants/:mailTenant/admin/:serverId/domains/:domain`<br />`mail_server:write` · Self-hosted |
+| Count mailboxes/aliases that depend on a domain. | HTTP only | `GET /api/mail/tenants/:mailTenant/admin/:serverId/domains/:domain/dependents`<br />`mail_server:read` · Self-hosted |
+| DNS records + publish state for an additional domain. | HTTP only | `GET /api/mail/tenants/:mailTenant/admin/:serverId/domains/:domain/dns`<br />`mail_server:read` · Self-hosted |
+| Confirm a domain's DNS records are published. | HTTP only | `POST /api/mail/tenants/:mailTenant/admin/:serverId/domains/:domain/dns/acknowledge`<br />`mail_server:write` · Self-hosted |
+| List mailboxes in a domain. | HTTP only | `GET /api/mail/tenants/:mailTenant/admin/:serverId/mailboxes`<br />`mail_server:read` · Self-hosted |
+| Create a mailbox. | HTTP only | `POST /api/mail/tenants/:mailTenant/admin/:serverId/mailboxes`<br />`mail_server:write` · Self-hosted |
+| Delete a mailbox (add `?hard=true` to purge its maildir; default is a soft delete). | HTTP only | `DELETE /api/mail/tenants/:mailTenant/admin/:serverId/mailboxes/:email`<br />`mail_server:admin` · Self-hosted |
+| Get one mailbox. | HTTP only | `GET /api/mail/tenants/:mailTenant/admin/:serverId/mailboxes/:email`<br />`mail_server:read` · Self-hosted |
+| Update a mailbox (name, password, quota, active). | HTTP only | `PATCH /api/mail/tenants/:mailTenant/admin/:serverId/mailboxes/:email`<br />`mail_server:write` · Self-hosted |
+| Aggregate counts (domains, mailboxes, storage). | HTTP only | `GET /api/mail/tenants/:mailTenant/admin/:serverId/stats`<br />`mail_server:read` · Self-hosted |
+| Read webmail’s managed sending configuration for this domain. | HTTP only | `GET /api/mail/tenants/:mailTenant/admin/:serverId/webmail/sending/:domain`<br />`mail_server:admin` · Self-hosted |
+| Install the domain’s managed sending configuration in webmail. | HTTP only | `PUT /api/mail/tenants/:mailTenant/admin/:serverId/webmail/sending/:domain`<br />`mail_server:admin` · Self-hosted |
+
+{/* api-operations:end */}

@@ -1,0 +1,95 @@
+{
+  "name": "@repo/workspace",
+  "version": "2.1.5",
+  "description": "Open-source, self-hostable deployment platform",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/oblien/openship.git"
+  },
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "trustedDependencies": [
+    "electron",
+    "esbuild"
+  ],
+  "scripts": {
+    "build": "turbo run build --filter=@repo/api --filter=@repo/dashboard",
+    "build:all": "turbo run build",
+    "start": "turbo run start --filter=@repo/api --filter=@repo/dashboard --concurrency=10",
+    "dev:mail-desktop": "bun run --cwd apps/mail-desktop dev",
+    "build:mail-desktop": "bun run --cwd apps/mail-desktop make",
+    "build:desktop": "bun run --cwd apps/desktop make",
+    "build:cli": "bun run --cwd apps/cli build",
+    "cli": "bun run --cwd apps/cli cli",
+    "build:server": "bun run --cwd apps/api build-release",
+    "build:email": "bun run --cwd apps/email build",
+    "update:geoip": "node scripts/update-geoip.mjs",
+    "update:cloudflare-ips": "node scripts/update-cloudflare-ips.mjs",
+    "update:world-map": "node scripts/update-world-map.mjs",
+    "update:country-hues": "node scripts/update-country-hues.mjs",
+    "start:desktop": "node apps/desktop/build/run.mjs",
+    "dev:all": "turbo run dev --concurrency=20",
+    "dev:api": "turbo run dev --filter=@repo/api...",
+    "dev": "turbo run dev --filter=@repo/api --filter=@repo/dashboard --concurrency=10",
+    "dev:saas": "turbo run dev:saas --filter=@repo/api --filter=@repo/dashboard --concurrency=10",
+    "dev:local-saas": "turbo run dev:local-saas --filter=@repo/api --filter=@repo/dashboard --concurrency=10",
+    "dev:local": "bun run dev:local-saas",
+    "dev:dashboard": "turbo run dev --filter=@repo/dashboard",
+    "dev:desktop": "turbo run dev --filter=@repo/desktop",
+    "dev:web": "turbo run dev --filter=@repo/web",
+    "dev:email": "turbo run dev --filter=@repo/email",
+    "dev:email:sample": "bun run --cwd apps/email dev:sample",
+    "dev:turbo": "turbo run dev",
+    "clean": "ps -A -o pid,command 2>/dev/null | grep -E 'src/index\\.ts|next/dist/bin/next' | grep -v grep | awk '{print $1}' | xargs -I {} kill -9 {} 2>/dev/null; for p in 4000 4100 3001 3002; do pid=$(lsof -ti tcp:$p 2>/dev/null); [ -n \"$pid\" ] && kill -9 $pid 2>/dev/null; done; echo 'cleaned'",
+    "lint": "turbo run lint --filter=!@repo/email",
+    "test": "turbo run test --filter=!@repo/email --concurrency=1",
+    "test:sdk-cli": "bunx turbo run test --filter=@repo/sdk --filter=@repo/cli --concurrency=1 --log-order=stream",
+    "test:workspace": "bunx turbo run test --filter=!@repo/api --filter=!@repo/db --filter=!@repo/sdk --filter=!@repo/cli --filter=!@repo/email --concurrency=1 --log-order=stream && bun run test:scripts && bun run --cwd packages/adapters test:bun",
+    "test:scripts": "bun test ./scripts/",
+    "format": "prettier --write \"**/*.{ts,tsx,js,jsx,json,md}\"",
+    "db:generate": "turbo run db:generate --filter=@repo/db",
+    "db:push": "turbo run db:push --filter=@repo/db",
+    "db:migrate": "turbo run db:migrate --filter=@repo/db",
+    "dev:clean": "turbo run clean && rm -rf node_modules",
+    "clean:modules": "find apps packages -name node_modules -type d -prune -exec rm -rf {} + && rm -rf node_modules",
+    "release": "bun scripts/release.ts",
+    "prepare": "git config core.hooksPath .githooks || true",
+    "build:sdk": "bun run --cwd packages/openship build",
+    "docs:reference": "node scripts/generate-api-reference.mjs --write && node scripts/generate-cli-reference.mjs --write && node scripts/generate-mcp-reference.mjs --write",
+    "docs:check": "node scripts/check-docs.mjs",
+    "errors:check": "node scripts/audit-error-boundaries.mjs --check"
+  },
+  "devDependencies": {
+    "prettier": "^3.8.1",
+    "turbo": "^2.8.14",
+    "typescript": "^5.9.3"
+  },
+  "packageManager": "bun@1.4.4",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "dependencies": {
+    "sonner": "^2.0.7"
+  },
+  "private": true,
+  "overrides": {
+    "@hono/node-server": "2.1.13",
+    "cron-parser@4.9.0": "5.12.0",
+    "isbinaryfile": "5.0.7",
+    "prismjs@~1.27.0": "1.30.0",
+    "semver@7.8.5": "7.8.6",
+    "tar@6": "8.2.2",
+    "tmp@0.0.33": "0.2.7",
+    "undici@5": "6.29.2",
+    "vite": "^7.3.8",
+    "zod@4.3.6": "4.6.7"
+  },
+  "patchedDependencies": {
+    "@actions/workflow-parser@0.3.61": "patches/@actions%2Fworkflow-parser@0.3.61.patch",
+    "@mindwire-ai/client@../../vendor/mindwire-client-0.1.0-beta.3-83f1a8478412.tgz": "patches/mindwire-client-0.1.0-beta.3-same-origin.patch",
+    "bullmq@5.81.5": "patches/bullmq@5.81.5.patch"
+  }
+}

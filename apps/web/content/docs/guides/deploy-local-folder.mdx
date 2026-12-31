@@ -1,0 +1,293 @@
+---
+title: Deploy a local folder
+description: Put an app online straight from a folder on your computer — no GitHub required. The desktop picker, the browser upload, and the one-command CLI way.
+---
+
+import { Step, Steps } from 'fumadocs-ui/components/steps';
+
+Publish a static site from your browser or deploy an app from source without a Git remote.
+You can also use Desktop or the CLI to deploy a local project.
+
+<Callout title="What you need first">
+- Openship up and running (you can see the dashboard). If not, start with [Installation](/docs/getting-started/installation).
+- A folder on disk with your app in it — a website, an API, anything.
+- For apps that need a build or a running server, a destination with enough capacity.
+</Callout>
+
+## What actually gets uploaded
+
+For project source, the browser skips dependencies, Git metadata, and build output such as `dist` and `.next`.
+The CLI skips `node_modules`, `.git`, and `.DS_Store`, while retaining build output so you can also
+deploy an already-built site. Dependencies can be installed again during the build.
+
+The **desktop app** is the exception: it reads your folder straight from disk and uploads nothing at all.
+
+## In the dashboard
+
+For a single page, drop one HTML file or pick it with **Choose HTML** (on self-hosted installations, **HTML or ZIP**). OpenShip stages it as `index.html`. To include stylesheets, scripts or images, choose the entire site folder.
+
+Open the **Library** page (the **New project** button lands you here too) and choose the **Folder** tab.
+Folder uploads are available on OpenShip Cloud and self-hosted instances without connecting Git.
+
+What you see next depends on how you're using Openship. The **desktop app** can read a folder directly off
+your computer. A **web browser** (talking to a self-hosted or cloud instance) can't peek at your filesystem,
+so it uploads a copy of the folder instead. Pick the tab that matches you.
+
+<Tabs items={['Desktop app', 'Web browser']}>
+
+<Tab value="Desktop app">
+
+The desktop app runs on the same machine as your files, so it opens them straight from disk — nothing is
+uploaded.
+
+<Steps>
+
+<Step>
+
+### Open the Folder tab and press Import
+
+The **Folder** tab shows your **Local Projects**. The very first time it's empty — you'll see "No local
+projects yet" and an **Import Project** button. Once you've added some, the panel lists them with an
+**Import** button at the top for adding more.
+
+</Step>
+
+<Step>
+
+### Pick your folder
+
+A folder picker opens. Browse to your project folder and select it — that's all Openship needs.
+
+<Callout title="No folder picker?" type="info">
+On some setups the native picker isn't available. Instead you'll see an **Import from folder** form: type the
+folder's full absolute path (like `/Users/you/projects/my-app`), or press **Browse**, then press **Scan**.
+Openship shows the **Detected** stack and an editable **Project name** — press **Import Project** to add it to
+your Local Projects list, then deploy it from there.
+</Callout>
+
+</Step>
+
+<Step>
+
+### Press Deploy and watch it go live
+
+Openship takes you to the deploy screen with the detected stack already filled in — the framework, the
+package manager, and the build and start commands. For most apps there's nothing to change. Press **Deploy**
+and the build screen streams the logs live. When it finishes, you get a link — click it and your app is
+online. 🎉
+
+</Step>
+
+</Steps>
+
+</Tab>
+
+<Tab value="Web browser">
+
+### Publish a free static site
+
+If **Publish for free** is available in **Library → Folder**, select your built output
+with `index.html` at its root. Review the files before publishing. To update an existing
+site at the same address, confirm **Replace site**.
+
+See [Host a static site for free](/docs/guides/free-static-hosting) for availability,
+permissions, Vite and Next.js exports, supported files and upload limits.
+
+### Upload a source project
+
+<Steps>
+
+<Step>
+
+### Choose your project folder
+
+Drag one folder onto the drop zone or click to browse. Check the folder name and file count.
+For a source upload, OpenShip skips dependencies, Git metadata and build output.
+
+</Step>
+
+<Step>
+
+### Upload and scan
+
+On Cloud, confirm the destination. The upload stays linked to that server.
+Select **Upload and scan** to pack the files in your browser and send them to OpenShip.
+OpenShip detects the framework, package manager, and build settings from the files.
+
+</Step>
+
+<Step>
+
+### Review and deploy
+
+Review the detected settings and adjust anything your app needs. Select **Deploy** to
+start the build and follow the logs.
+
+On OpenShip Cloud, you can upload and review a folder without a payment card.
+Running an app on managed compute requires a paid Cloud space.
+
+</Step>
+
+</Steps>
+
+</Tab>
+
+</Tabs>
+
+## CLI
+
+The CLI does the whole thing in one command. Run `openship deploy --folder` to explicitly upload the current
+directory. It packages that folder, uploads it, auto-detects the stack, creates the project
+(or reuses one that already has the same name), and deploys it — the same pipeline as the browser upload
+above.
+
+```bash
+# From inside your project folder:
+openship deploy --folder --name my-app --watch
+# Or upload a directory from anywhere:
+openship deploy ./my-app --name my-app --watch
+```
+
+- `--name` sets the project's name (without it, the folder's name is used).
+- `--watch` follows the build logs in your terminal until it finishes. Leave it off and Openship prints a
+  command to follow the logs later.
+
+<Callout title="Deploying inside a git repo?" type="info">
+`--folder` or an explicit directory also uploads files directly from a Git checkout. Without either, `openship deploy` in a Git
+repository uses the Git flow. Outside Git, `--name` also opts into a folder upload for existing scripts.
+Run from your app's source directory: uploading the temporary directory or any ancestor of it is refused
+to keep staging archives outside the source tree. If `TMPDIR` is inside your app, set it elsewhere.
+</Callout>
+
+### Deploy to the same project again
+
+Openship matches your folder to a project by **name**. Run `openship deploy --name my-app` a second time from
+the same folder and it updates *that* project instead of making a new one — so repeat deploys just ship new
+versions.
+
+To pin the folder to one exact project — even if you rename it or forget the `--name` flag — link it once
+with `openship init`:
+
+```bash
+openship init          # pick a project to link this folder to
+openship deploy --folder # uploads this folder to the linked project
+```
+
+`openship init` writes a small `.openship/project.json` file so later commands know which project this folder
+belongs to. It links to a project that **already exists**, so create one first — with a folder deploy, or in
+the dashboard — then run `openship init` to pin future deploys to it.
+
+## Deploy an application ZIP
+
+Build your application in CI or on your own machine and deploy the result to self-hosted Linux Docker. OpenShip currently recognizes framework-dependent ASP.NET Core output. The destination only needs the runtime image.
+Run these commands on your build machine, with the CLI connected over HTTP:
+
+```bash
+dotnet publish -c Release --no-self-contained -p:UseAppHost=false -o publish
+zip -qr release.zip publish
+openship deploy --artifact release.zip --name reports --watch
+```
+
+In a self-hosted browser dashboard, open **New Project > Folder > HTML or ZIP**, choose
+the archive and press **Inspect ZIP**. Check the DLL and ASP.NET Core version
+before continuing to the deployment screen. If several applications match,
+choose an entry from the list. The scan uses the same uploaded files. In the CLI, add `--entry publish/Reports.dll`.
+
+Keep the DLL, matching `.runtimeconfig.json` and `.deps.json` together at the
+archive root or one directory below it. The selected directory becomes the
+content root, including nested static files and templates. OpenShip selects
+the matching ASP.NET runtime image for .NET 6, 8, 9 or 10 and listens on the
+configured port (8080 by default). Use .NET 10 for production. Versions 6, 8 and 9 have [reached end of support](https://dotnet.microsoft.com/en-us/platform/support/policy/dotnet-core).
+For portable output, omit the runtime identifier. If you set `-r linux-x64` or `-r linux-arm64`,
+choose a server with the same architecture. OpenShip checks the destination Docker daemon before building or switching traffic.
+Windows, self-contained, single-file and native AOT publishes are unsupported.
+
+The ZIP uses the same authenticated upload session and server selection as a folder.
+Before switching traffic, OpenShip requires an HTTP response below 500 from the new app.
+It checks \`/\` by default. Enable a readiness path such as \`/ready\` if your app needs a different check.
+The CLI preserves existing routes and leaves a new app private. Add a domain in the dashboard to make it public.
+OpenShip generates the runtime Dockerfile. Files inside the ZIP, including `openship.json`,
+are application data. Keep secrets out of the ZIP and set them in the project environment.
+
+The upload limit is 300 MB, with up to 100,000 entries and 1 GiB expanded.
+On the built-in dashboard route, Edge allows 300,000,000 bytes for folder
+uploads and 30 minutes of inactivity between body reads or upstream reads
+and writes. Other routes keep their existing limits (50 MiB by default).
+Explicit proxy settings still apply. A separate reverse proxy may enforce a
+lower limit or shorter timeout. The CLI allows 30 minutes for the transfer.
+
+For another version, upload with
+the same project name or use `--project`. Redeploys check the retained ZIP and
+Docker input. Rollback uses the retained release image when available. Keep
+the controller's published-apps directory under the OpenShip data directory
+on persistent storage. Budget space for both archives per admitted upload.
+OpenShip reclaims the ZIP and Docker context together when the last release
+that needs them expires. Active, pinned, in-progress, retryable and retained
+rollback releases keep their input. A failed build with a completed image can
+therefore keep its input until a newer attempt supersedes its retry.
+
+Project deletion clears the project's owned publish files after the database
+row is removed. The scheduled **Deployment artifact cleanup** job retries
+interrupted cleanup. Unrecognized directories, uncertain ownership and
+incomplete inventories defer removal. Temporary upload sessions expire
+separately after one hour. If a release's input has expired, upload its
+original ZIP again.
+
+## MCP
+
+An assistant can submit source code directly through the authenticated MCP connection. No Git
+connection, separate HTTP uploader, or access to the MCP client's bearer token is required.
+
+1. Create a project with `post_projects`, setting `name`, `gitProvider: "upload"`, and the selected
+   `serverId`. A credential limited to projects it creates must do this before staging source.
+2. Call `post_projects_folder_files` with a body such as:
+
+```json
+{
+  "projectId": "proj_123",
+  "name": "my-site",
+  "files": {
+    "index.html": "<h1>Hello from MCP</h1>",
+    "assets/style.css": "body { font-family: system-ui }"
+  }
+}
+```
+
+3. Scan the returned `sessionId` with `post_projects_folder_scan_by_sessionId`.
+4. Apply the detected build settings with `post_projects_ensure`, including the explicit
+   `projectId`, `gitProvider: "upload"`, and `uploadSessionId`. Pass detected services through when present.
+5. Call `post_deployments_build_access` with `projectId` and `uploadSessionId`. Managed servers use
+   `buildStrategy: "server"`. Follow the deployment status and logs to verify completion.
+
+Pass the chosen `organizationId` at the top level of every MCP call. File keys must be relative POSIX
+paths and values must be UTF-8 text. The complete JSON body is limited to 4MB and 10,000 files.
+For binary files or larger projects, use the CLI or the archive upload returned by
+`post_projects_folder_session`. Upload sessions expire after one hour.
+
+## Troubleshooting
+
+<Callout title="“That folder looks empty” when you pick it" type="warn">
+Everything in the folder was on the skip list (like `node_modules` and `.git`), or you picked a folder with
+no source in it. Choose the folder that actually contains your app's code — the one with your `package.json`
+(or `go.mod`, `Cargo.toml`, and so on).
+</Callout>
+
+<Callout title="The browser upload can't find your folder's path" type="warn">
+A web browser only gives Openship the folder's **name**, not its full location on disk. When the form asks
+for a path, type the full absolute path (like `/Users/you/projects/my-app`) and press **Scan**. Or use the
+desktop app, which can open the folder directly.
+</Callout>
+
+<Callout title="The build failed" type="error">
+Open the build screen and read the last few red lines — that's the real reason. First-time failures are
+almost always one of three things: a missing build command, a missing environment variable, or the app
+listening on the wrong port. See [Troubleshooting → Deployments](/docs/troubleshooting/deployments) for fixes.
+</Callout>
+
+## Related guides
+
+<Cards>
+  <Card title="Deploy from GitHub" href="/docs/guides/deploy-from-github" description="Connect a repo instead, and redeploy automatically on every push." />
+  <Card title="Environment variables" href="/docs/guides/environment-variables" description="Give your app its secrets and settings, safely." />
+  <Card title="Add a custom domain" href="/docs/guides/custom-domains" description="Put your app on your own yourname.com address with automatic HTTPS." />
+</Cards>

@@ -1,0 +1,230 @@
+---
+title: Source files
+description: Stage generated files or a directory, inspect the source, and deploy it.
+---
+
+Source sessions hold uploaded application files until deployment. The SDK accepts a directory or an
+in-memory file map. REST and MCP accept UTF-8 file maps directly; larger trees and binary files use a
+compressed archive through a short-lived upload session. None of these paths requires Git.
+
+## Deploy generated files
+
+The SDK's `deploy()` helper combines staging, detection, project selection, and deployment submission.
+Use it when your application or AI workflow produces files:
+
+```ts
+const submitted = await ship.deploy({
+  name: "generated-site",
+  source: {
+    type: "files",
+    files: { "index.html": "<h1>Hello from Openship</h1>" },
+  },
+});
+
+const outcome = await ship.deployment(submitted.deployment_id).wait({ timeoutMs: 120_000 });
+if (!outcome.success) throw new Error(outcome.message ?? outcome.status);
+```
+
+File keys are relative paths; values may be strings or `Uint8Array` data. Use
+`{ type: "directory", path: "/absolute/path/to/site" }` for a directory. With a remote client, files are
+packed on the calling machine. A native directory must be inside an allowed `policy.sourceRoots` entry.
+
+| `deploy()` option | Use |
+| --- | --- |
+| `source` | Required file map or absolute directory path. |
+| `name` | Suggested project name. |
+| `projectId` | Deploy into an existing authorized project. |
+| `environment` | `production` or `preview`. |
+| `serverId` | Authorized execution server, including a Cloud workspace's returned `serverId`; omit to use the configured target. |
+| `serviceIds` | Selected detected services. |
+| `onStep` | Source-workflow progress callback. |
+| `signal` | Abort supported source work; a submitted deployment requires explicit cancellation. |
+
+The result contains `deployment_id`, `project_id`, and optional `configDiagnostics`. Submission and
+readiness are separate. See [deployment outcomes](/docs/api/deployments#wait-decisions-and-cancellation).
+
+## Upload a source folder
+
+For a custom uploader, open a session bound to an existing authorized project:
+
+<Tabs items={['SDK', 'REST API']} groupId="api-transport" persist>
+<Tab value="SDK">
+
+```ts
+const session = await ship.sources.open({ projectId: "proj_my_site" });
+console.log(session.sessionId, session.upload);
+```
+
+</Tab>
+<Tab value="REST API">
+
+```bash
+curl -X POST "$OPENSHIP_URL/api/projects/folder/session" \
+  -H "Authorization: Bearer $OPENSHIP_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"projectId":"proj_my_site"}'
+```
+
+</Tab>
+</Tabs>
+
+For a credential restricted to projects it creates, create the project first with `gitProvider: "upload"`
+and its destination `serverId`. Pass the resulting `projectId` to the session and subsequent
+`projects.ensure()` call. Omitting `projectId` opens an unbound session and requires wildcard project
+write permission. A desktop MCP connection can use a controller-local path instead; see
+[deploy a desktop folder on Cloud](/docs/api/mcp#deploy-a-desktop-folder-on-cloud).
+
+The response includes `sessionId`, `expiresAt`, and `upload` instructions:
+
+| Upload field | Use |
+| --- | --- |
+| `absoluteUrl`, `method` | Destination and HTTP method for the archive. |
+| `headers` | Required upload headers. |
+| `requiresAuth` | Send your bearer credential only when required. |
+| `withCredentials` | Whether a browser upload needs credentials. |
+
+Send a gzip-compressed tar archive to the returned URL with the supplied headers and authentication.
+Cloud and self-hosted instances share `POST /api/projects/folder/upload/:sessionId`, with a 300 MB limit.
+Source files are staged privately and prepared on the selected execution server for deployment.
+
+The SDK can perform both session creation and upload for you:
+
+```ts
+const staged = await ship.sources.stage({
+  projectId: "proj_my_site",
+  name: "my-site",
+  source: { type: "directory", path: "/absolute/path/to/site" },
+});
+console.log(staged.sessionId, staged.expiresAt);
+```
+
+Directory packing excludes `.git`, `node_modules`, and `.DS_Store`. It enforces path, entry, and size
+limits and rejects escaping symlinks and special files. A system `tar` executable is not required by the SDK.
+
+## Send source files through JSON or MCP
+
+`POST /api/projects/folder/files` stages a text source tree using the same source operations as archive
+uploads. Its MCP tool is `post_projects_folder_files`, so an assistant can submit source code without
+a separate uploader or access to the MCP client's OAuth token:
+
+```json
+{
+  "projectId": "proj_my_site",
+  "name": "my-site",
+  "files": {
+    "index.html": "<h1>Hello from Openship</h1>",
+    "assets/style.css": "body { margin: 0 }"
+  }
+}
+```
+
+The complete JSON body must fit within 4MB and contain at most 10,000 files. File paths must be relative
+POSIX paths, and contents must be UTF-8 strings. Optional `serverId`, `stack`, and `packageManager`
+use the same placement and hints as an archive session. An existing project's server owns placement.
+Create-only credentials must create a project first and supply its `projectId`; an unbound source
+requires wildcard project write access.
+
+The response contains an already-uploaded `sessionId`, `expiresAt`, and resolved server/workspace IDs
+when applicable. Continue with the scan, ensure, and build operations below. For MCP calls, include the
+chosen `organizationId` at the top level. See the [complete MCP flow](/docs/guides/deploy-local-folder#mcp).
+
+## Inspect an uploaded source
+
+<Tabs items={['SDK', 'REST API']} groupId="api-transport" persist>
+<Tab value="SDK">
+
+```ts
+const scan = await ship.sources.scan("session_123", { includeEnv: true });
+console.log(scan.stack, scan.buildCommand, scan.configDiagnostics);
+```
+
+</Tab>
+<Tab value="REST API">
+
+```bash
+curl -X POST "$OPENSHIP_URL/api/projects/folder/scan/session_123" \
+  -H "Authorization: Bearer $OPENSHIP_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"includeEnv":true}'
+```
+
+</Tab>
+</Tabs>
+
+Detection returns the stack, package manager, commands, output paths, service definitions, and any
+configuration diagnostics. Inspect errors before submitting a deployment. Environment values are
+masked by default. The example requests editable values in the scan response with `includeEnv: true`;
+see [Reveal environment values](/docs/api/services#reveal-environment-values).
+
+To finish a custom flow, use `projects.ensure()` to record the chosen configuration, then
+`deployments.buildAccess()` with `projectId` and `uploadSessionId`. The shared fields are documented in
+[projects](/docs/api/projects) and [deployments](/docs/api/deployments#deploy-wizard-buildaccess).
+
+## Publish a static folder on Cloud
+
+You can publish [a built folder](/docs/guides/deploy-local-folder)
+directly to an HTTPS `.opsh.io` address. The folder must have a nonempty `index.html` at its
+root and contain only public assets. Each organization gets one site across all Cloud spaces,
+up to 25 MB before compression and 1,000 files. Publishing runs no build or server process.
+
+Verify your account email and use the same account and scoped token, if any, for
+both requests. OpenShip checks permissions again before publishing.
+
+- The first upload needs permission to create and deploy a project. A scoped token
+  with the **Projects it creates** grant gets access to the project it creates.
+- To replace a site, grant project `write` or the `deployments:trigger` capability
+  on that project. A create-only grant cannot replace another project.
+- Both operations require `write` on the selected Cloud server.
+
+1. Read `GET /api/projects/folder/static`. Check `available` and show the user
+   `project.hostname` if the organization already has a project here.
+2. After the user confirms publication, use `zipFolder` from `oblien/uploads`
+   (Oblien SDK 5.6.0) to pack the public files in the browser. Compute the ZIP's
+   lowercase SHA-256 digest with `uploadDigest(zip)`.
+3. Send `POST /api/projects/folder/static/session` with `name`, optional `serverId`,
+   `expected`, `archive: { size: zip.size, sha256 }` and a `files` array of
+   `{ path, size }` pairs. Use relative paths and uncompressed byte counts. Set `expected` to
+   `new` for a first upload, `project.activeDeploymentId` for a replacement or
+   `project.projectId` to retry a reserved project. Reuse the project's server.
+4. Start the transfer within five minutes. Pass only the returned `permit` and
+   ZIP to `await uploadFile(permit, zip)` from `oblien/uploads`. The SDK sends
+   chunks directly to Oblien and checks the digest. To resume, use the same
+   permit and identical ZIP. Keep both the permit and session ID out of logs.
+5. Once the SDK reports `ready`, send `POST /api/projects/folder/static/publish`
+   to OpenShip with `{ sessionId }` from step 3. The session expires ten minutes
+   after issuance. OpenShip verifies the staged upload before publishing and
+   returns `projectId`, `serverId`, `hostname` and `activeDeploymentId`.
+6. To take the site offline and release its address, delete the project with
+   [`DELETE /api/projects/:id`](/docs/api/projects).
+
+If a request times out, read the project again before retrying. On a deployment
+conflict (`409 STATIC_UPLOAD_CHANGED`), show the latest version and ask for confirmation
+again. Each organization can request 15 upload tickets and 10 publication attempts
+per hour. Free spaces allow two pending uploads, 100 successful Pages deployments
+and 1 GB of completed uploads per UTC calendar month. Replacements count toward
+the deployment limit. A completed upload counts even if you never publish it.
+
+## Operations
+
+{/* api-operations:start */}
+
+### Resource methods
+
+| Operation | SDK | REST API |
+| --- | --- | --- |
+| Package and stage generated files or an allowed directory. | `sources.stage(input, options?)` | [Upload workflow](/docs/api/sources#upload-a-source-folder) |
+| Open a folder upload session and return its upload instructions. | `sources.open(input?)` | `POST /api/projects/folder/session`<br />`project:write` |
+| Detect build configuration from a staged source session. | `sources.scan(id, options?)` | `POST /api/projects/folder/scan/:sessionId`<br />`project:write` |
+| Reveal explicitly requested source values after authorization. | `sources.reveal(id, input)` | `POST /api/projects/folder/scan/:sessionId/env-reveal`<br />`project:write` |
+
+### HTTP endpoints
+
+| Operation | SDK | REST API |
+| --- | --- | --- |
+| Stage UTF-8 source files through JSON or MCP without Git (4 MB JSON limit). | HTTP only | `POST /api/projects/folder/files`<br />`project:write` |
+| Check free upload availability and read the project, primary address and active deployment. | HTTP only | `GET /api/projects/folder/static`<br />`project:read` |
+| Reserve the project and get a private upload permit for a built site. | HTTP only | `POST /api/projects/folder/static/session`<br />`project:write` |
+| Publish the completed upload with its signed session ID. | HTTP only | `POST /api/projects/folder/static/publish`<br />`project:write` |
+| Upload the gzipped source archive (Cloud and self-hosted, 300 MB limit). | HTTP only | `POST /api/projects/folder/upload/:sessionId`<br />`project:write` |
+
+{/* api-operations:end */}
