@@ -197,7 +197,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
       initialGithubData={NO_API ? NO_API_GITHUB : undefined}
     >
       {NO_API ? <TruHuddleStyles /> : null}
-      <div className={NO_API ? "h-dvh overflow-hidden bg-canvas" : "flex flex-col h-dvh"}>
+      <div className={NO_API ? "flex h-dvh flex-col overflow-hidden bg-canvas" : "flex flex-col h-dvh"}>
         <InboxProvider initial={getLocalConversations()}><DashboardShell>{children}</DashboardShell></InboxProvider>
       </div>
     </DashboardProviders>

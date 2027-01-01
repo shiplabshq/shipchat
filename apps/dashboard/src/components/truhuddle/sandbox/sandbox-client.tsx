@@ -42,21 +42,21 @@ function applyTheme(theme: "light" | "dark") {
   } catch {
     /* ignore */
   }
-  const darkBtn = document.querySelector<HTMLButtonElement>(
+  const darkBtn = document.querySelectorAll<HTMLButtonElement>(
     '[aria-label="Switch to dark mode"], [aria-label="Switch to light mode"]',
   );
-  if (darkBtn) {
-    darkBtn.setAttribute(
+  darkBtn.forEach((btn) => {
+    btn.setAttribute(
       "aria-label",
       theme === "dark" ? "Switch to light mode" : "Switch to dark mode",
     );
-    darkBtn.setAttribute(
+    btn.setAttribute(
       "title",
       theme === "dark" ? "Switch to light mode" : "Switch to dark mode",
     );
-    const label = darkBtn.querySelector("span:last-child");
+    const label = btn.querySelector("span:last-child");
     if (label) label.textContent = theme === "dark" ? "Light appearance" : "Dark appearance";
-  }
+  });
 }
 
 function ensureStyles() {
@@ -134,6 +134,13 @@ function wireMute(root: HTMLElement, muted: boolean, toggleMuted: () => void) {
     });
 }
 
+function isAccountButton(btn: HTMLButtonElement) {
+  const text = btn.textContent?.replace(/\s+/g, " ").trim() || "";
+  if (text.includes("Your account")) return true;
+  const label = btn.getAttribute("aria-label") || "";
+  return Boolean(label && btn.querySelector("img.rounded-lg, img.size-6") && text.toLowerCase().includes("account"));
+}
+
 function wireOverlayTriggers(
   root: HTMLElement,
   openOverlay: (kind: Exclude<SandboxOverlay, null>) => void,
@@ -153,6 +160,20 @@ function wireOverlayTriggers(
   bind('[aria-label="Find a page or tool"], .workspace-drawer-search', "search");
   bind('[aria-label="Notifications"]', "notifications");
   bind('[aria-label="Workspace assistant"], [aria-label="AI Agents"]', "assistant");
+  bind('[aria-label="Language"]', "language");
+  bind('[aria-label="Switch workspace"]', "workspace");
+  bind('[aria-label="Open navigation"]', "navigation");
+
+  root.querySelectorAll<HTMLButtonElement>("button.workspace-secondary").forEach((btn) => {
+    if (!isAccountButton(btn)) return;
+    if (btn.dataset.overlayWired === "account") return;
+    btn.dataset.overlayWired = "account";
+    btn.addEventListener("click", (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      openOverlay("account");
+    });
+  });
 
   // Overview “AI Assistant” tile is a plain button without a stable aria-label.
   root.querySelectorAll<HTMLButtonElement>("button").forEach((btn) => {
@@ -180,6 +201,11 @@ function wireOverlayTriggers(
   });
 }
 
+function readRailHtml(root: HTMLElement) {
+  const rail = root.querySelector(".md-rail");
+  return rail?.innerHTML ?? "";
+}
+
 type Props = {
   html: string;
 };
@@ -189,8 +215,17 @@ export function TruHuddleSandboxClient({ html }: Props) {
   const router = useRouter();
   const { muted, toggleMuted, unread } = useInbox();
   const [overlay, setOverlay] = useState<SandboxOverlay>(null);
-  const openOverlay = useCallback((kind: Exclude<SandboxOverlay, null>) => setOverlay(kind), []);
+  const [railHtml, setRailHtml] = useState("");
+  const openOverlay = useCallback((kind: Exclude<SandboxOverlay, null>) => {
+    if (kind === "navigation" && hostRef.current) {
+      setRailHtml(readRailHtml(hostRef.current));
+    }
+    setOverlay(kind);
+  }, []);
   const closeOverlay = useCallback(() => setOverlay(null), []);
+  const openNestedOverlay = useCallback((kind: Exclude<SandboxOverlay, null | "navigation">) => {
+    setOverlay(kind);
+  }, []);
 
   useEffect(() => {
     ensureStyles();
@@ -225,6 +260,7 @@ export function TruHuddleSandboxClient({ html }: Props) {
     wireLogout(host);
     wireMute(host, muted, toggleMuted);
     wireOverlayTriggers(host, openOverlay);
+    setRailHtml(readRailHtml(host));
 
     // Keep notification dots in sync with local unread count.
     host.querySelectorAll('[aria-label="Notifications"]').forEach((btn) => {
@@ -259,15 +295,28 @@ export function TruHuddleSandboxClient({ html }: Props) {
     };
   }, [html, router, muted, toggleMuted, unread, openOverlay]);
 
+  useEffect(() => {
+    const host = hostRef.current;
+    if (!host) return;
+    host.querySelectorAll<HTMLButtonElement>('[aria-label="Open navigation"]').forEach((btn) => {
+      btn.setAttribute("aria-expanded", overlay === "navigation" ? "true" : "false");
+    });
+  }, [overlay]);
+
   return (
     <>
       <div
         ref={hostRef}
         id="truhuddle-sandbox-root"
-        className="h-full min-h-0 bg-canvas"
+        className="h-full min-h-0 overflow-hidden bg-canvas"
         dangerouslySetInnerHTML={{ __html: html }}
       />
-      <TruHuddleSandboxOverlays open={overlay} onClose={closeOverlay} />
+      <TruHuddleSandboxOverlays
+        open={overlay}
+        onClose={closeOverlay}
+        railHtml={railHtml}
+        onOpenOverlay={openNestedOverlay}
+      />
     </>
   );
 }

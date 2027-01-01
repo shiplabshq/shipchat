@@ -39,7 +39,12 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
 
   if (TRUHUDDLE_SHELL_PATHS.has(pathname)) {
     // TruHuddle pages own the md-rail + scroll surface — don't clip the fixed rail.
-    return <SidebarLayoutProvider><UpdateCenter updates={updates} /><div className="relative h-full min-h-0 flex-1">{children}</div></SidebarLayoutProvider>;
+    return (
+      <SidebarLayoutProvider>
+        <UpdateCenter updates={updates} />
+        <div className="relative flex h-full min-h-0 flex-1 flex-col overflow-hidden">{children}</div>
+      </SidebarLayoutProvider>
+    );
   }
 
   return <SidebarLayoutProvider><UpdateCenter updates={updates} /><div className="relative flex min-h-0 flex-1 flex-col md:flex-row">

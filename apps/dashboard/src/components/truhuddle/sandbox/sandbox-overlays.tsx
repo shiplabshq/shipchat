@@ -4,6 +4,10 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { useInbox } from "@/components/support/inbox-context";
+import { useAuth } from "@/context/AuthContext";
+import { useI18n } from "@/components/i18n-provider";
+import { isRtl, locales, type Locale } from "@/i18n";
+import { signOut } from "@/lib/auth-client";
 
 const SEARCH_ITEMS = [
   { id: "overview", href: "/", label: "Overview", hint: "Support dashboard" },
@@ -14,6 +18,19 @@ const SEARCH_ITEMS = [
   { id: "settings", href: "/settings", label: "Settings", hint: "Account preferences" },
   { id: "billing", href: "/billing", label: "Billing", hint: "Plan and invoices" },
 ] as const;
+
+const NATIVE: Record<Locale, string> = {
+  en: "English",
+  ar: "العربية",
+  es: "Español",
+  fr: "Français",
+  de: "Deutsch",
+  pt: "Português",
+  ja: "日本語",
+  zh: "中文",
+  tr: "Türkçe",
+  ru: "Русский",
+};
 
 function SearchIcon({ size = 21 }: { size?: number }) {
   return (
@@ -54,27 +71,50 @@ function AssistantLogo({ className = "size-20" }: { className?: string }) {
   );
 }
 
-export type SandboxOverlay = "search" | "notifications" | "assistant" | null;
+export type SandboxOverlay =
+  | "search"
+  | "notifications"
+  | "assistant"
+  | "language"
+  | "account"
+  | "workspace"
+  | "navigation"
+  | null;
 
 type Props = {
   open: SandboxOverlay;
   onClose: () => void;
+  railHtml?: string;
+  onOpenOverlay?: (kind: Exclude<SandboxOverlay, null | "navigation">) => void;
 };
 
-export function TruHuddleSandboxOverlays({ open, onClose }: Props) {
+export function TruHuddleSandboxOverlays({ open, onClose, railHtml = "", onOpenOverlay }: Props) {
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
   if (!mounted || !open) return null;
-  return createPortal(
+
+  const node =
     open === "search" ? (
       <SearchOverlay onClose={onClose} />
     ) : open === "notifications" ? (
       <NotificationsOverlay onClose={onClose} />
-    ) : (
+    ) : open === "assistant" ? (
       <AssistantOverlay onClose={onClose} />
-    ),
-    document.body,
-  );
+    ) : open === "language" ? (
+      <LanguageOverlay onClose={onClose} />
+    ) : open === "account" ? (
+      <AccountOverlay onClose={onClose} />
+    ) : open === "workspace" ? (
+      <WorkspaceOverlay onClose={onClose} />
+    ) : (
+      <NavigationDrawer
+        railHtml={railHtml}
+        onClose={onClose}
+        onOpenOverlay={onOpenOverlay}
+      />
+    );
+
+  return createPortal(node, document.body);
 }
 
 function useEscape(onClose: () => void) {
@@ -88,6 +128,47 @@ function useEscape(onClose: () => void) {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
+}
+
+function PopupShell({
+  title,
+  onClose,
+  children,
+  maxWidth = "max-w-sm",
+}: {
+  title: string;
+  onClose: () => void;
+  children: React.ReactNode;
+  maxWidth?: string;
+}) {
+  const titleId = useId();
+  useEscape(onClose);
+  return (
+    <div className="pointer-events-auto fixed inset-0 z-[120] flex items-center justify-center p-4">
+      <div className="absolute inset-0 bg-black/30" onClick={onClose} aria-hidden="true" />
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        className={`md-popup md-dialog-panel relative flex max-h-[80vh] w-full ${maxWidth} flex-col overflow-hidden rounded-[28px] bg-surface-container-high`}
+      >
+        <div className="flex shrink-0 items-center justify-between p-5">
+          <h3 id={titleId} className="text-lg tracking-tight text-foreground">
+            {title}
+          </h3>
+          <button
+            type="button"
+            aria-label="Close"
+            onClick={onClose}
+            className="text-text-400 outline-none transition-colors hover:text-foreground"
+          >
+            <CloseIcon size={18} />
+          </button>
+        </div>
+        {children}
+      </div>
+    </div>
+  );
 }
 
 function SearchOverlay({ onClose }: { onClose: () => void }) {
@@ -174,8 +255,6 @@ function SearchOverlay({ onClose }: { onClose: () => void }) {
 
 function NotificationsOverlay({ onClose }: { onClose: () => void }) {
   const { conversations, unread, markRead } = useInbox();
-  const titleId = useId();
-  useEscape(onClose);
 
   const notes = conversations
     .filter((c) => c.unread > 0)
@@ -187,109 +266,333 @@ function NotificationsOverlay({ onClose }: { onClose: () => void }) {
     }));
 
   return (
-    <div className="pointer-events-auto fixed inset-0 z-[120] flex items-center justify-center p-4">
-      <div className="absolute inset-0 bg-black/30" onClick={onClose} aria-hidden="true" />
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-        className="md-popup md-dialog-panel relative flex max-h-[80vh] w-full max-w-sm flex-col overflow-hidden rounded-[28px] bg-surface-container-high"
-      >
-        <div className="flex shrink-0 items-center justify-between p-5">
-          <h3 id={titleId} className="text-lg tracking-tight text-foreground">
-            Notifications
-          </h3>
-          <button type="button" aria-label="Close" onClick={onClose} className="text-text-400 outline-none transition-colors hover:text-foreground">
-            <CloseIcon size={18} />
-          </button>
-        </div>
-        <div className="flex min-h-80 flex-col px-3 pb-5">
-          {notes.length > 0 ? (
-            <div className="md-lined-list min-h-0 flex-1 overflow-y-auto">
-              {notes.map((note) => (
-                <button
-                  key={note.id}
-                  type="button"
-                  className="flex w-full items-start gap-3 rounded-xl px-2 py-4 text-left hover:bg-subtle"
-                  onClick={() => {
-                    markRead(note.id);
-                    onClose();
-                    window.location.assign(note.href);
-                  }}
-                >
-                  <span className="mt-2 size-1.5 shrink-0 rounded-full bg-brand-primary" />
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-base text-foreground">{note.title}</span>
-                    <span className="mt-1 block truncate text-sm text-text-500">{note.message}</span>
-                  </span>
-                </button>
-              ))}
-            </div>
-          ) : (
-            <p className="py-12 text-center text-sm text-text-500">You have no notifications.</p>
-          )}
-          <div className="mt-4 flex items-center justify-between gap-3 px-2 text-sm text-text-500">
-            <span>
-              Page 1 of 1{unread > 0 ? ` · ${unread} unread` : ""}
-            </span>
+    <PopupShell title="Notifications" onClose={onClose}>
+      <div className="flex min-h-80 flex-col px-3 pb-5">
+        {notes.length > 0 ? (
+          <div className="md-lined-list min-h-0 flex-1 overflow-y-auto">
+            {notes.map((note) => (
+              <button
+                key={note.id}
+                type="button"
+                className="flex w-full items-start gap-3 rounded-xl px-2 py-4 text-left hover:bg-subtle"
+                onClick={() => {
+                  markRead(note.id);
+                  onClose();
+                  window.location.assign(note.href);
+                }}
+              >
+                <span className="mt-2 size-1.5 shrink-0 rounded-full bg-brand-primary" />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-base text-foreground">{note.title}</span>
+                  <span className="mt-1 block truncate text-sm text-text-500">{note.message}</span>
+                </span>
+              </button>
+            ))}
           </div>
+        ) : (
+          <p className="py-12 text-center text-sm text-text-500">You have no notifications.</p>
+        )}
+        <div className="mt-4 flex items-center justify-between gap-3 px-2 text-sm text-text-500">
+          <span>
+            Page 1 of 1{unread > 0 ? ` · ${unread} unread` : ""}
+          </span>
         </div>
       </div>
-    </div>
+    </PopupShell>
   );
 }
 
 function AssistantOverlay({ onClose }: { onClose: () => void }) {
-  const titleId = useId();
   const [prompt, setPrompt] = useState("");
-  useEscape(onClose);
 
   return (
-    <div className="pointer-events-auto fixed inset-0 z-[120] flex items-center justify-center p-4">
-      <div className="absolute inset-0 bg-black/30" onClick={onClose} aria-hidden="true" />
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-        className="md-popup md-dialog-panel relative flex max-h-[80vh] w-full max-w-md flex-col overflow-hidden rounded-[28px] bg-surface-container-high"
-      >
-        <div className="flex shrink-0 items-center justify-between p-5">
-          <h3 id={titleId} className="text-lg tracking-tight text-foreground">
-            Workspace assistant
-          </h3>
-          <button type="button" aria-label="Close" onClick={onClose} className="text-text-400 outline-none transition-colors hover:text-foreground">
-            <CloseIcon size={18} />
-          </button>
+    <PopupShell title="Workspace assistant" onClose={onClose} maxWidth="max-w-md">
+      <div className="flex flex-col items-center gap-5 px-5 pb-6 text-center">
+        <div className="text-text-300 opacity-70">
+          <AssistantLogo />
         </div>
-        <div className="flex flex-col items-center gap-5 px-5 pb-6 text-center">
-          <div className="text-text-300 opacity-70">
-            <AssistantLogo />
+        <p className="max-w-sm text-base text-text-500">
+          Ask for a summary of open conversations, draft a reply, or jump to inbox work.
+        </p>
+        <form
+          className="md-command-input focus-within:ring-line flex w-full items-center gap-3 focus-within:ring-1"
+          onSubmit={(event) => {
+            event.preventDefault();
+            onClose();
+            window.location.assign("/inbox");
+          }}
+        >
+          <input
+            autoFocus
+            value={prompt}
+            onChange={(event) => setPrompt(event.target.value)}
+            placeholder="Ask the workspace assistant"
+            className="min-w-0 flex-1 bg-transparent px-1 py-2 outline-none"
+            aria-label="Ask the workspace assistant"
+          />
+          <button type="submit" className="md-button" data-variant="primary">
+            <span className="relative z-10">Open inbox</span>
+          </button>
+        </form>
+      </div>
+    </PopupShell>
+  );
+}
+
+function LanguageOverlay({ onClose }: { onClose: () => void }) {
+  const { locale, setLocale } = useI18n();
+
+  return (
+    <PopupShell title="Language" onClose={onClose}>
+      <div className="md-lined-list min-h-0 space-y-1 overflow-y-auto px-3 pb-5">
+        {locales.map((code) => {
+          const active = code === locale;
+          return (
+            <button
+              key={code}
+              type="button"
+              lang={code}
+              dir={isRtl(code) ? "rtl" : "ltr"}
+              aria-pressed={active}
+              className={`flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left hover:bg-subtle ${
+                active ? "bg-subtle" : ""
+              }`}
+              onClick={() => {
+                setLocale(code);
+                onClose();
+              }}
+            >
+              <span className="min-w-0 flex-1 truncate text-base text-foreground">
+                {NATIVE[code] ?? code}
+              </span>
+              {active ? (
+                <span className="text-sm text-text-500">Current</span>
+              ) : (
+                <ChevronIcon />
+              )}
+            </button>
+          );
+        })}
+      </div>
+    </PopupShell>
+  );
+}
+
+function AccountOverlay({ onClose }: { onClose: () => void }) {
+  const router = useRouter();
+  const { user } = useAuth();
+  const name = user?.name || "Your account";
+  const email = user?.email || "";
+  const avatar =
+    user?.image ||
+    `/api/avatar?name=${encodeURIComponent(name)}&background=000000&color=FFFFFF`;
+
+  const go = (href: string) => {
+    onClose();
+    router.push(href);
+  };
+
+  return (
+    <PopupShell title="Your account" onClose={onClose}>
+      <div className="flex flex-col gap-4 px-5 pb-5">
+        <div className="flex items-center gap-3 rounded-2xl bg-subtle px-3 py-3">
+          <img alt="" src={avatar} className="size-11 rounded-xl object-cover" />
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-base text-foreground">{name}</p>
+            {email ? <p className="mt-0.5 truncate text-sm text-text-500">{email}</p> : null}
           </div>
-          <p className="max-w-sm text-base text-text-500">
-            Ask for a summary of open conversations, draft a reply, or jump to inbox work.
-          </p>
-          <form
-            className="md-command-input focus-within:ring-line flex w-full items-center gap-3 focus-within:ring-1"
-            onSubmit={(event) => {
-              event.preventDefault();
+        </div>
+        <div className="md-lined-list space-y-1">
+          <button
+            type="button"
+            className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left hover:bg-subtle"
+            onClick={() => go("/settings")}
+          >
+            <span className="min-w-0 flex-1 text-base text-foreground">Settings</span>
+            <ChevronIcon />
+          </button>
+          <button
+            type="button"
+            className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left hover:bg-subtle"
+            onClick={() => go("/billing")}
+          >
+            <span className="min-w-0 flex-1 text-base text-foreground">Billing</span>
+            <ChevronIcon />
+          </button>
+          <button
+            type="button"
+            className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left hover:bg-subtle"
+            onClick={() => {
               onClose();
-              window.location.assign("/inbox");
+              void (async () => {
+                try {
+                  await signOut();
+                } catch {
+                  /* still leave */
+                }
+                window.location.href = "/auth";
+              })();
             }}
           >
-            <input
-              autoFocus
-              value={prompt}
-              onChange={(event) => setPrompt(event.target.value)}
-              placeholder="Ask the workspace assistant"
-              className="min-w-0 flex-1 bg-transparent px-1 py-2 outline-none"
-              aria-label="Ask the workspace assistant"
-            />
-            <button type="submit" className="md-button" data-variant="primary">
-              <span className="relative z-10">Open inbox</span>
-            </button>
-          </form>
+            <span className="min-w-0 flex-1 text-base text-foreground">Log out</span>
+            <ChevronIcon />
+          </button>
         </div>
       </div>
+    </PopupShell>
+  );
+}
+
+function WorkspaceOverlay({ onClose }: { onClose: () => void }) {
+  const router = useRouter();
+  const workspaces = [
+    {
+      id: "empire",
+      name: "Empire Tech Labs",
+      role: "owner",
+      href: "/workspace",
+      avatar: "/api/avatar?name=Empire+Tech+Labs&background=000000&color=FFFFFF",
+    },
+  ];
+
+  return (
+    <PopupShell title="Workspaces" onClose={onClose}>
+      <div className="md-lined-list space-y-1 px-3 pb-5">
+        {workspaces.map((ws) => (
+          <button
+            key={ws.id}
+            type="button"
+            className="flex w-full items-center gap-3 rounded-xl bg-subtle px-3 py-3 text-left"
+            onClick={() => {
+              onClose();
+              router.push(ws.href);
+            }}
+          >
+            <img alt="" src={ws.avatar} className="size-9 rounded-full object-cover dark:invert" />
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-base text-foreground">{ws.name}</span>
+              <span className="mt-0.5 block truncate text-xs capitalize text-text-500">{ws.role}</span>
+            </span>
+            <span className="text-sm text-text-500">Current</span>
+          </button>
+        ))}
+      </div>
+    </PopupShell>
+  );
+}
+
+function NavigationDrawer({
+  railHtml,
+  onClose,
+  onOpenOverlay,
+}: {
+  railHtml: string;
+  onClose: () => void;
+  onOpenOverlay?: (kind: Exclude<SandboxOverlay, null | "navigation">) => void;
+}) {
+  const router = useRouter();
+  const hostRef = useRef<HTMLDivElement>(null);
+  useEscape(onClose);
+
+  useEffect(() => {
+    const host = hostRef.current;
+    if (!host) return;
+
+    const onClick = (event: MouseEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (!target) return;
+
+      const anchor = target.closest("a[href]") as HTMLAnchorElement | null;
+      if (anchor) {
+        const href = anchor.getAttribute("href");
+        if (href && !href.startsWith("http") && !href.startsWith("mailto:") && !href.startsWith("#")) {
+          event.preventDefault();
+          onClose();
+          router.push(href);
+          return;
+        }
+      }
+
+      const button = target.closest("button") as HTMLButtonElement | null;
+      if (!button) return;
+
+      const label = button.getAttribute("aria-label") || "";
+      const text = button.textContent?.replace(/\s+/g, " ").trim() || "";
+
+      if (label === "Open navigation" || label === "Collapse navigation" || label === "Expand navigation") {
+        event.preventDefault();
+        onClose();
+        return;
+      }
+
+      const openKind = (kind: Exclude<SandboxOverlay, null | "navigation">) => {
+        event.preventDefault();
+        event.stopPropagation();
+        onClose();
+        // Let the drawer unmount before opening the next overlay.
+        window.setTimeout(() => onOpenOverlay?.(kind), 0);
+      };
+
+      if (label === "Find a page or tool" || button.classList.contains("workspace-drawer-search")) {
+        openKind("search");
+        return;
+      }
+      if (label === "Notifications") {
+        openKind("notifications");
+        return;
+      }
+      if (label === "Workspace assistant" || label === "AI Agents") {
+        openKind("assistant");
+        return;
+      }
+      if (label === "Language") {
+        openKind("language");
+        return;
+      }
+      if (label === "Switch workspace") {
+        openKind("workspace");
+        return;
+      }
+      if (label === "Log out") {
+        event.preventDefault();
+        onClose();
+        void (async () => {
+          try {
+            await signOut();
+          } catch {
+            /* still leave */
+          }
+          window.location.href = "/auth";
+        })();
+        return;
+      }
+      if (text.includes("Your account") || (label && label !== "Log out" && button.querySelector("img") && text.toLowerCase().includes("account"))) {
+        openKind("account");
+        return;
+      }
+    };
+
+    host.addEventListener("click", onClick);
+    return () => host.removeEventListener("click", onClick);
+  }, [onClose, onOpenOverlay, router, railHtml]);
+
+  return (
+    <div className="pointer-events-auto fixed inset-0 z-[135]">
+      <button
+        type="button"
+        tabIndex={-1}
+        aria-label="Close navigation"
+        className="absolute inset-0 bg-black/40"
+        onClick={onClose}
+      />
+      <div
+        ref={hostRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Primary navigation"
+        className="md-navigation-drawer md-popup absolute inset-y-0 start-0 z-[136] overflow-y-auto bg-canvas px-3 text-foreground shadow-xl"
+        dangerouslySetInnerHTML={{ __html: railHtml }}
+      />
     </div>
   );
 }

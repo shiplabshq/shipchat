@@ -31,3 +31,33 @@ html[data-design-system="truhuddle"] .font-sans {
 html[data-design-system="truhuddle"] .landing-hero {
   padding-block: unset;
 }
+
+/* Keep the fixed rail painted on desktop even if a parent clip fights it. */
+@media (min-width: 768px) {
+  html[data-design-system="truhuddle"] .md-rail {
+    display: flex !important;
+    visibility: visible;
+  }
+}
+
+/* Mobile drawer hosts a clone of the rail contents — expand labeled rows. */
+html[data-design-system="truhuddle"] .md-navigation-drawer {
+  gap: 16px;
+}
+
+html[data-design-system="truhuddle"] .md-navigation-drawer .md-workspace-name,
+html[data-design-system="truhuddle"] .md-navigation-drawer .workspace-secondary > span {
+  display: block;
+}
+
+html[data-design-system="truhuddle"] .md-navigation-drawer .workspace-secondary {
+  justify-content: flex-start;
+  width: 100%;
+  padding-inline: 10px;
+}
+
+html[data-design-system="truhuddle"] #truhuddle-sandbox-root,
+html[data-design-system="truhuddle"] #truhuddle-sandbox-root > .md-application {
+  height: 100%;
+  min-height: 0;
+}
