@@ -5,9 +5,11 @@ import { useRouter } from "next/navigation";
 import { signOut } from "@/lib/auth-client";
 import { useInbox } from "@/components/support/inbox-context";
 import {
+  DEFAULT_WIDGET_PREVIEW,
   TruHuddleSandboxOverlays,
   type SandboxContact,
   type SandboxOverlay,
+  type WidgetPreviewAppearance,
 } from "./sandbox-overlays";
 
 const THEME_KEY = "truhuddle-platform-theme";
@@ -698,7 +700,45 @@ const WIDGET_FEATURES_HTML = `<div class="md-pinned-card md-scroll-panel flex fl
 
 const WIDGET_CONFIGURATIONS_HTML = `<div class="md-pinned-card md-scroll-panel flex flex-col gap-8 animate-in rounded-2xl p-4 sm:p-6 bg-surface fade-in duration-300" data-widget-panel="configurations"><div class="space-y-6"><p class="text-base text-foreground">Widget Integration</p><div class="space-y-2 flex-1 w-full"><label class="text-base text-text-500 block" for="widget-app-id">App ID</label><input id="widget-app-id" autocomplete="off" spellcheck="false" class="w-full px-2 py-3 text-base bg-transparent border-b border-line text-foreground transition-all outline-none focus:border-brand-primary disabled:opacity-50" type="text" value="ns_live_northstar_demo" disabled=""></div><p class="text-base text-text-500">Install your widget from Developer. Server credentials stay on your backend.</p></div><div class="flex flex-col gap-2">${widgetSettingsRow("Integration &amp; Security", "Allowed websites, app identifiers and verified access.", "security")}${widgetSettingsRow("Availability", "Time zone, working days and opening hours.", "availability")}${widgetSettingsRow("Workspace activity", "Review workspace changes and team activity.", "activity")}${widgetSettingsRow("Chat preferences", "Control incoming previews and message sounds on this browser.", "chat-preferences")}</div>${WIDGET_FOOTER_HTML}</div>`;
 
-function wireWidgetSettings(root: HTMLElement) {
+function readLabeledInput(root: HTMLElement, labelText: string) {
+  const labels = root.querySelectorAll("label");
+  for (const label of labels) {
+    if ((label.textContent || "").trim() !== labelText) continue;
+    const id = label.getAttribute("for");
+    const input = (id ? root.querySelector<HTMLInputElement>(`#${CSS.escape(id)}`) : null)
+      || label.parentElement?.querySelector<HTMLInputElement>("input");
+    if (input) return input.value;
+  }
+  return "";
+}
+
+function readWidgetPreviewAppearance(
+  root: HTMLElement,
+  placementRight: boolean,
+  branding: boolean,
+): WidgetPreviewAppearance {
+  const greeting = readLabeledInput(root, "Widget greeting").trim() || DEFAULT_WIDGET_PREVIEW.greeting;
+  const headline = readLabeledInput(root, "Widget headline").trim() || DEFAULT_WIDGET_PREVIEW.headline;
+  const supportName = readLabeledInput(root, "Support Name").trim() || DEFAULT_WIDGET_PREVIEW.supportName;
+  const starters = Array.from(root.querySelectorAll<HTMLElement>(".rounded-full.bg-subtle > span.truncate"))
+    .map((el) => (el.textContent || "").trim())
+    .filter(Boolean)
+    .slice(0, 5);
+  return {
+    greeting,
+    headline,
+    starters: starters.length ? starters : DEFAULT_WIDGET_PREVIEW.starters,
+    placement: placementRight ? "right" : "left",
+    branding,
+    supportName,
+  };
+}
+
+function wireWidgetSettings(
+  root: HTMLElement,
+  openOverlay: (kind: Exclude<SandboxOverlay, null>) => void,
+  setWidgetPreview: (appearance: WidgetPreviewAppearance) => void,
+) {
   const settingsRoot = root.querySelector<HTMLElement>('[data-settings="true"]');
   if (!settingsRoot) return;
 
@@ -729,6 +769,14 @@ function wireWidgetSettings(root: HTMLElement) {
 
   let appearanceHtml = captureAppearanceHtml(appearancePanel);
   let activeTab = "Appearance";
+  let placementRight = true;
+  let branding = true;
+
+  const openPreview = () => {
+    const appearance = readWidgetPreviewAppearance(page, placementRight, branding);
+    setWidgetPreview(appearance);
+    openOverlay("widget-preview");
+  };
 
   const setTabState = (label: string) => {
     tablist.querySelectorAll<HTMLButtonElement>('[role="tab"]').forEach((tab) => {
@@ -742,10 +790,17 @@ function wireWidgetSettings(root: HTMLElement) {
     panel.querySelectorAll<HTMLButtonElement>('[role="switch"]').forEach((sw) => {
       if (sw.dataset.wired === "1") return;
       sw.dataset.wired = "1";
+      const switchLabel = (sw.getAttribute("aria-label") || "").trim();
+      const checked = sw.getAttribute("aria-checked") === "true";
+      if (switchLabel === "Widget on the Right") placementRight = checked;
+      if (switchLabel === "Powered by TruHuddle") branding = checked;
       sw.addEventListener("click", (event) => {
         event.preventDefault();
         const on = sw.getAttribute("aria-checked") === "true";
-        sw.setAttribute("aria-checked", on ? "false" : "true");
+        const next = !on;
+        sw.setAttribute("aria-checked", next ? "true" : "false");
+        if (switchLabel === "Widget on the Right") placementRight = next;
+        if (switchLabel === "Powered by TruHuddle") branding = next;
         if (panel.dataset.widgetPanel === "appearance") {
           appearanceHtml = captureAppearanceHtml(panel);
         }
@@ -768,7 +823,7 @@ function wireWidgetSettings(root: HTMLElement) {
           return;
         }
         if (action === "preview") {
-          flashControl(el, "Preview opens here");
+          openPreview();
           return;
         }
         const labels: Record<string, string> = {
@@ -810,7 +865,7 @@ function wireWidgetSettings(root: HTMLElement) {
         btn.dataset.widgetAction = "preview";
         btn.addEventListener("click", (event) => {
           event.preventDefault();
-          flashControl(btn, "Preview opens here");
+          openPreview();
         });
         return;
       }
@@ -948,9 +1003,10 @@ function wireWidgetSettings(root: HTMLElement) {
     const label = (btn.textContent || "").replace(/\s+/g, " ").trim();
     if (label !== "Preview widget") return;
     btn.dataset.wired = "1";
+    btn.dataset.widgetAction = "preview";
     btn.addEventListener("click", (event) => {
       event.preventDefault();
-      flashControl(btn, "Preview opens here");
+      openPreview();
     });
   });
 
@@ -1685,6 +1741,7 @@ export function TruHuddleSandboxClient({ html }: Props) {
   const [railHtml, setRailHtml] = useState("");
   const [contacts, setContacts] = useState<SandboxContact[]>([]);
   const [contactDeleteTarget, setContactDeleteTarget] = useState<SandboxContact | null>(null);
+  const [widgetPreview, setWidgetPreview] = useState<WidgetPreviewAppearance>(DEFAULT_WIDGET_PREVIEW);
   const dumpHtml = useMemo(() => wrapDumpViewport(html), [html]);
 
   const openOverlay = useCallback((kind: Exclude<SandboxOverlay, null>) => {
@@ -1800,7 +1857,7 @@ export function TruHuddleSandboxClient({ html }: Props) {
     wireInboxConversations(host);
     wireContacts(host, openOverlay, setContacts, setContactDeleteTarget);
     wireSettings(host);
-    wireWidgetSettings(host);
+    wireWidgetSettings(host, openOverlay, setWidgetPreview);
     wireIntegrations(host);
     wireDeveloper(host);
     wireAgents(host);
@@ -1868,6 +1925,7 @@ export function TruHuddleSandboxClient({ html }: Props) {
         onContactSelect={handleContactSelect}
         onContactAdd={handleContactAdd}
         onContactDeleteConfirm={handleContactDeleteConfirm}
+        widgetPreview={widgetPreview}
       />
     </>
   );

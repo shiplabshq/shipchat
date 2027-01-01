@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { useInbox } from "@/components/support/inbox-context";
@@ -89,12 +89,31 @@ export type SandboxOverlay =
   | "contact-search"
   | "contact-add"
   | "contact-delete"
+  | "widget-preview"
   | null;
 
 export type SandboxContact = {
   name: string;
   email: string;
   avatar: string;
+};
+
+export type WidgetPreviewAppearance = {
+  greeting: string;
+  headline: string;
+  starters: string[];
+  placement: "left" | "right";
+  branding: boolean;
+  supportName: string;
+};
+
+export const DEFAULT_WIDGET_PREVIEW: WidgetPreviewAppearance = {
+  greeting: "Hi there 👋",
+  headline: "How can we help you today?",
+  starters: ["How do I get started?", "How can I update my account?", "Where can I find help?"],
+  placement: "right",
+  branding: true,
+  supportName: "Northstar Studio",
 };
 
 type Props = {
@@ -107,6 +126,7 @@ type Props = {
   onContactSelect?: (email: string) => void;
   onContactAdd?: (contact: { name: string; email: string; avatar?: string }) => void;
   onContactDeleteConfirm?: () => void;
+  widgetPreview?: WidgetPreviewAppearance | null;
 };
 
 export function TruHuddleSandboxOverlays({
@@ -119,6 +139,7 @@ export function TruHuddleSandboxOverlays({
   onContactSelect,
   onContactAdd,
   onContactDeleteConfirm,
+  widgetPreview = null,
 }: Props) {
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
@@ -163,6 +184,8 @@ export function TruHuddleSandboxOverlays({
           onClose();
         }}
       />
+    ) : open === "widget-preview" ? (
+      <WidgetPreviewOverlay appearance={widgetPreview || DEFAULT_WIDGET_PREVIEW} onClose={onClose} />
     ) : (
       <NavigationDrawer
         railHtml={railHtml}
@@ -1440,5 +1463,279 @@ function NavigationDrawer({
         ) : null}
       </div>
     </div>
+  );
+}
+
+const WIDGET_TEAM_AVATARS = [
+  "/assets/sandbox/amara.webp",
+  "/assets/sandbox/arjun.webp",
+  "/assets/sandbox/lea.webp",
+] as const;
+
+function WidgetCloseIcon({ size = 17 }: { size?: number }) {
+  return (
+    <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" color="currentColor" aria-hidden="true">
+      <path d="M18.9991 19L5 5.00098" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" />
+      <path d="M19 5L5.00092 18.999" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" />
+    </svg>
+  );
+}
+
+function WidgetChatIcon({ size = 18 }: { size?: number }) {
+  return (
+    <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" color="currentColor" aria-hidden="true">
+      <path
+        d="M12 21.5C17.2467 21.5 21.5 17.2467 21.5 12C21.5 6.75329 17.2467 2.5 12 2.5C6.75329 2.5 2.5 6.75329 2.5 12C2.5 13.3377 2.66372 14.5604 3.1189 15.6954C3.81756 17.4374 3.68195 18.9241 2.5 20.5C3.86146 21.1644 5.86811 21.1419 7 20.0725C8.45323 20.9748 10.1636 21.5 12 21.5Z"
+        stroke="currentColor"
+        strokeLinecap="square"
+        strokeLinejoin="round"
+        strokeWidth="1.5"
+      />
+      <path
+        d="M12.2 12.0002H12M7.69961 11.9999H7.49961M16.6996 11.9999H16.4996M12.4 12.0002C12.4 12.2212 12.2209 12.4002 12 12.4002C11.7791 12.4002 11.6 12.2212 11.6 12.0002C11.6 11.7793 11.7791 11.6002 12 11.6002C12.2209 11.6002 12.4 11.7793 12.4 12.0002ZM7.89961 11.9999C7.89961 12.2208 7.72052 12.3999 7.49961 12.3999C7.2787 12.3999 7.09961 12.2208 7.09961 11.9999C7.09961 11.7789 7.2787 11.5999 7.49961 11.5999C7.72052 11.5999 7.89961 11.7789 7.89961 11.9999ZM16.8996 11.9999C16.8996 12.2208 16.7205 12.3999 16.4996 12.3999C16.2787 12.3999 16.0996 12.2208 16.0996 11.9999C16.0996 11.7789 16.2787 11.5999 16.4996 11.5999C16.7205 11.5999 16.8996 11.7789 16.8996 11.9999Z"
+        stroke="currentColor"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        strokeWidth="1.5"
+      />
+    </svg>
+  );
+}
+
+function WidgetChevronIcon({ size = 16 }: { size?: number }) {
+  return (
+    <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" color="currentColor" aria-hidden="true">
+      <path d="M9.00005 6C9.00005 6 15 10.4189 15 12C15 13.5812 9 18 9 18" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" />
+    </svg>
+  );
+}
+
+function WidgetSuggestionIcon({ size = 16 }: { size?: number }) {
+  return (
+    <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" color="currentColor" aria-hidden="true">
+      <path d="M9 6.65032C9 6.65032 15.9383 6.10759 16.9154 7.08463C17.8924 8.06167 17.3496 15 17.3496 15M16.5 7.5L6.5 17.5" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" />
+    </svg>
+  );
+}
+
+function WidgetHomeIcon({ size = 17 }: { size?: number }) {
+  return (
+    <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" color="currentColor" aria-hidden="true">
+      <path d="M10 6C10 3.79086 8.20914 2 6 2C3.79086 2 2 3.79086 2 6C2 8.20914 3.79086 10 6 10C8.20914 10 10 8.20914 10 6Z" stroke="currentColor" strokeWidth="1.5" />
+      <path d="M10 18C10 15.7909 8.20914 14 6 14C3.79086 14 2 15.7909 2 18C2 20.2091 3.79086 22 6 22C8.20914 22 10 20.2091 10 18Z" stroke="currentColor" strokeWidth="1.5" />
+      <path d="M22 6C22 3.79086 20.2091 2 18 2C15.7909 2 14 3.79086 14 6C14 8.20914 15.7909 10 18 10C20.2091 10 22 8.20914 22 6Z" stroke="currentColor" strokeWidth="1.5" />
+      <path d="M22 18C22 15.7909 20.2091 14 18 14C15.7909 14 14 15.7909 14 18C14 20.2091 15.7909 22 18 22C20.2091 22 22 20.2091 22 18Z" stroke="currentColor" strokeWidth="1.5" />
+    </svg>
+  );
+}
+
+function WidgetMessagesIcon({ size = 17 }: { size?: number }) {
+  return (
+    <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" color="currentColor" aria-hidden="true">
+      <path d="M11 5.5L21 5.5" stroke="currentColor" strokeLinecap="round" strokeWidth="1.5" />
+      <path
+        d="M5.4 16.8926C6.46667 17.607 7 17.9642 7 18.5C7 19.0358 6.46667 19.393 5.4 20.1074C4.33333 20.8218 3.8 21.1789 3.4 20.9111C3 20.6432 3 19.9288 3 18.5C3 17.0712 3 16.3568 3.4 16.0889C3.8 15.8211 4.33333 16.1782 5.4 16.8926Z"
+        stroke="currentColor"
+        strokeLinecap="round"
+        strokeWidth="1.5"
+      />
+      <path
+        d="M5.4 3.89263C6.46667 4.60702 7 4.96421 7 5.5C7 6.03579 6.46667 6.39298 5.4 7.10737C4.33333 7.82176 3.8 8.17895 3.4 7.91105C3 7.64316 3 6.92877 3 5.5C3 4.07123 3 3.35684 3.4 3.08895C3.8 2.82105 4.33333 3.17824 5.4 3.89263Z"
+        stroke="currentColor"
+        strokeLinecap="round"
+        strokeWidth="1.5"
+      />
+      <path d="M11 12L21 12" stroke="currentColor" strokeLinecap="round" strokeWidth="1.5" />
+      <path d="M11 18.5L21 18.5" stroke="currentColor" strokeLinecap="round" strokeWidth="1.5" />
+    </svg>
+  );
+}
+
+function WidgetProfileIcon({ size = 17 }: { size?: number }) {
+  return (
+    <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" color="currentColor" aria-hidden="true">
+      <path
+        d="M20 21.0001C19.713 17.269 16.7289 14.3151 12.995 14.0662L12 13.9999C11.6446 14.0096 11.3134 14.0225 11.0008 14.0378C7.3 14.2192 4.28417 17.3057 4 21.0001"
+        stroke="currentColor"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        strokeWidth="1.5"
+      />
+      <circle cx="12" cy="6.99988" r="4" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" />
+    </svg>
+  );
+}
+
+function WidgetPreviewOverlay({
+  appearance,
+  onClose,
+}: {
+  appearance: WidgetPreviewAppearance;
+  onClose: () => void;
+}) {
+  const [tab, setTab] = useState<"Home" | "Messages" | "Profile">("Home");
+  useEscape(onClose);
+
+  const starters = appearance.starters.slice(0, 3);
+  const placementClass =
+    appearance.placement === "left" ? "min-[481px]:left-6" : "min-[481px]:right-6";
+
+  return (
+    <aside
+      aria-label="Widget preview"
+      className={`fixed inset-0 z-[120] flex flex-col overflow-hidden bg-surface min-[481px]:inset-auto min-[481px]:bottom-20 min-[481px]:h-[608px] min-[481px]:max-h-[calc(100dvh-7rem)] min-[481px]:w-92 min-[481px]:rounded-3xl md-popup ${placementClass}`}
+    >
+      <div className="min-h-0 flex-1">
+        <div
+          className="support-widget relative flex h-full min-h-0 flex-col bg-surface text-foreground th-widget-native-enter"
+          data-borderless-cards="true"
+          style={{ "--studio-logo-size": "40px" } as CSSProperties}
+        >
+          {tab === "Home" ? (
+            <div
+              className="studio-welcome"
+              data-layout="classic"
+              data-borderless="true"
+              style={
+                {
+                  "--studio-welcome-color": "#152c39",
+                  "--studio-logo-size": "40px",
+                } as CSSProperties
+              }
+            >
+              <div
+                className="studio-welcome-material"
+                aria-hidden="true"
+                style={{ background: "linear-gradient(150deg, #152c39, #395c63)" }}
+              />
+              <div className="studio-welcome-content">
+                <header className="studio-welcome-brand">
+                  <img
+                    src="/assets/sandbox/workspace-logo.svg"
+                    alt={appearance.supportName}
+                    decoding="async"
+                    width={40}
+                    height={40}
+                  />
+                  <span className="studio-team-avatars" role="img" aria-label="Support team">
+                    {WIDGET_TEAM_AVATARS.map((src) => (
+                      <img key={src} src={src} alt="" width={30} height={30} />
+                    ))}
+                  </span>
+                  <span className="studio-header-actions">
+                    <button
+                      type="button"
+                      className="studio-welcome-close"
+                      aria-label="Close support"
+                      onClick={onClose}
+                    >
+                      <WidgetCloseIcon size={17} />
+                    </button>
+                  </span>
+                </header>
+                <div className="studio-welcome-copy" style={{ color: "#fff" }}>
+                  <h1>{appearance.greeting}</h1>
+                  {appearance.headline ? <p>{appearance.headline}</p> : null}
+                </div>
+                <section aria-label="Start a conversation" className="studio-welcome-card">
+                  <button type="button" className="studio-welcome-action studio-welcome-primary">
+                    <WidgetChatIcon size={18} />
+                    <span>Start chatting</span>
+                    <WidgetChevronIcon size={16} />
+                  </button>
+                  {starters.map((starter) => (
+                    <button
+                      key={starter}
+                      type="button"
+                      className="studio-welcome-action studio-welcome-suggestion"
+                    >
+                      <span>{starter}</span>
+                      <WidgetSuggestionIcon size={16} />
+                    </button>
+                  ))}
+                </section>
+              </div>
+            </div>
+          ) : (
+            <div className="flex min-h-0 flex-1 flex-col">
+              <header
+                className="studio-tab-header"
+                style={{ background: "linear-gradient(#0006, #0006), linear-gradient(150deg, #152c39, #395c63)" }}
+              >
+                <div className="studio-welcome-brand">
+                  <span className="studio-team-avatars" role="img" aria-label="Support team">
+                    {WIDGET_TEAM_AVATARS.map((src) => (
+                      <img key={src} src={src} alt="" width={30} height={30} />
+                    ))}
+                  </span>
+                  <img
+                    src="/assets/sandbox/workspace-logo.svg"
+                    alt={appearance.supportName}
+                    decoding="async"
+                    width={40}
+                    height={40}
+                  />
+                  <span className="studio-header-actions">
+                    <button
+                      type="button"
+                      className="studio-welcome-close"
+                      aria-label="Close support"
+                      onClick={onClose}
+                    >
+                      <WidgetCloseIcon size={17} />
+                    </button>
+                  </span>
+                </div>
+              </header>
+              <div className="flex flex-1 items-center justify-center p-6 text-center text-sm text-text-500">
+                {tab === "Messages" ? "No conversations yet." : "Profile settings open in the live widget."}
+              </div>
+            </div>
+          )}
+
+          <nav aria-label="Support" className="widget-navigation grid shrink-0 grid-cols-3 bg-surface">
+            {(
+              [
+                { name: "Home" as const, icon: <WidgetHomeIcon size={17} /> },
+                { name: "Messages" as const, icon: <WidgetMessagesIcon size={17} /> },
+                { name: "Profile" as const, icon: <WidgetProfileIcon size={17} /> },
+              ] as const
+            ).map((item) => (
+              <button
+                key={item.name}
+                type="button"
+                aria-current={tab === item.name ? "page" : undefined}
+                onClick={() => setTab(item.name)}
+                className={`flex min-w-0 flex-col items-center gap-0.5 px-1 pb-1.5 pt-2.5 text-xs ${
+                  tab === item.name ? "text-brand-primary" : "text-text-600"
+                }`}
+              >
+                <span className="relative">{item.icon}</span>
+                {item.name}
+              </button>
+            ))}
+          </nav>
+
+          {appearance.branding ? (
+            <footer className="shrink-0 bg-surface px-3 py-1 text-xs text-text-500">
+              <a
+                href="https://truhuddle.com"
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1.5 rounded-md py-1 outline-none focus-visible:outline-1 focus-visible:outline-current"
+              >
+                <span>Powered by</span>
+                <img
+                  src="/assets/sandbox/truhuddle.avif"
+                  alt=""
+                  className="size-3.5 object-contain"
+                />
+                <span>TruHuddle</span>
+              </a>
+            </footer>
+          ) : null}
+        </div>
+      </div>
+    </aside>
   );
 }
