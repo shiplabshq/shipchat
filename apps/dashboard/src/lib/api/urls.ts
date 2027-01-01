@@ -121,11 +121,13 @@ export function getApiOrigin(rawUrl?: string) {
 }
 
 export function getAuthBaseUrl() {
-  if (API_PROXY_ENABLED) {
+  // ShipChat defaults to same-origin auth (rewritten to the local-api stub).
+  // Never bake api.openship.io / localhost:4100 into the browser bundle — that
+  // was the "couldn't reach API" error on signup/login.
+  if (API_PROXY_ENABLED || process.env.DASHBOARD_NO_API !== "false") {
+    if (typeof window !== "undefined") return `${window.location.origin}/api/auth`;
     const origin = sameOriginProxyOrigin();
-    // Prefer an absolute same-origin URL when we know it; otherwise a relative
-    // proxy path so SSR never latches onto localhost:4000 when PUBLIC_URL is unset.
-    return `${origin ?? ""}${DASHBOARD_PROXY_PREFIX}/api/auth`;
+    return origin ? `${origin}/api/auth` : "/api/auth";
   }
   return `${getApiOrigin()}/api/auth`;
 }

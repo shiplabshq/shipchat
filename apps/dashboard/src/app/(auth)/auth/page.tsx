@@ -4,17 +4,15 @@ import { reportCaughtError as observeCaughtError } from "@repo/core/diagnostics"
 import { Icon as UiIcon } from "@repo/ui/icons";
 
 import { Suspense, useEffect, useMemo, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
-import { signIn, signUp } from "@/lib/auth-client";
-import { needsTwoFactor } from "@/lib/account-security";
+import { useSearchParams } from "next/navigation";
 import { useToast } from "@/components/toast";
 import { useI18n, interpolate } from "@/components/i18n-provider";
 import { useAuthContext } from "../providers";
 import { AuthShell } from "@/components/auth-shell";
 import { Button } from "@/components/ui/button";
-import { isNetworkError } from "@/lib/api";
 import { getApiBaseUrl } from "@/lib/api/client";
 import { getApiOrigin } from "@/lib/api/urls";
+import { localSignIn, localSignUp } from "@/lib/local-auth";
 import {
   clearZeroAuthAttempt,
   markZeroAuthAttempt,
@@ -23,8 +21,6 @@ import {
   type ZeroAuthDecision,
 } from "@/lib/zero-auth";
 import {
-  buildAuthPageHref,
-  emailVerificationHref,
   buildDesktopAuthorizeUrl,
   getPostAuthRedirect,
   preparePkceFlow,
@@ -34,7 +30,6 @@ import {
   TruHuddleAuthClient,
   type AuthMode,
 } from "@/components/truhuddle/sandbox/auth-client";
-import { signUpNext } from "../register/signup-next";
 
 
 export default function LoginPage() {
@@ -50,7 +45,6 @@ export default function LoginPage() {
 }
 
 function LoginPageInner() {
-  const router = useRouter();
   const searchParams = useSearchParams();
   const { toast } = useToast();
   const { t } = useI18n();
@@ -70,14 +64,9 @@ function LoginPageInner() {
 
   const postLoginUrl = getPostAuthRedirect(searchParams);
 
-  function completeSignIn(data: unknown) {
-    if (needsTwoFactor(data)) {
-      router.push(buildAuthPageHref("/two-factor", searchParams));
-      return;
-    }
-    // Full navigation (not router.push) so the Set-Cookie from sign-in is
-    // present on the next SSR layout getSession() — otherwise / bounces
-    // back to /login with a still-empty cookie jar.
+  function goToDashboard() {
+    // Full navigation so the Set-Cookie from sign-in is present on the next
+    // SSR layout getSession() — otherwise / bounces back to /auth.
     window.location.href = postLoginUrl || "/";
   }
 
@@ -107,22 +96,17 @@ function LoginPageInner() {
   async function handleLocalLogin(email: string, password: string) {
     setAuthError(null);
     try {
-      const result = await signIn.email({ email, password });
-      if (result.error) {
-        const err = result.error;
-        if (err.code === "EMAIL_NOT_VERIFIED" || err.message?.toLowerCase().includes("verify")) {
-          router.push(emailVerificationHref(email, searchParams));
-          return;
-        }
-        const message = err.message ?? t.auth.errors.invalidCredentials;
+      const result = await localSignIn(email, password);
+      if (!result.ok) {
+        const message = result.message || t.auth.errors.invalidCredentials;
         setAuthError(message);
         toast("error", message);
         return;
       }
-      completeSignIn(result.data);
+      goToDashboard();
     } catch (err) {
       observeCaughtError(err, "dashboard/app/(auth)/auth/page");
-      const message = isNetworkError(err) ? t.auth.errors.serverUnreachable : t.auth.errors.generic;
+      const message = t.auth.errors.generic;
       setAuthError(message);
       toast("error", message);
     }
@@ -139,30 +123,17 @@ function LoginPageInner() {
     setAuthError(null);
     try {
       const name = `${values.firstName} ${values.lastName}`.trim();
-      const result = await signUp.email({
-        name,
-        email: values.email,
-        password: values.password,
-      });
-      const next = signUpNext(result, {
-        email: values.email,
-        postLoginUrl,
-        authParams: searchParams,
-      });
-      if (next.kind === "error") {
-        const message = next.message ?? t.auth.errors.createFailed;
+      const result = await localSignUp(name, values.email, values.password);
+      if (!result.ok) {
+        const message = result.message || t.auth.errors.createFailed;
         setAuthError(message);
         toast("error", message);
         return;
       }
-      if (next.kind === "verify") {
-        router.push(next.href);
-        return;
-      }
-      window.location.href = next.href;
+      goToDashboard();
     } catch (err) {
       observeCaughtError(err, "dashboard/app/(auth)/auth/page");
-      const message = isNetworkError(err) ? t.auth.errors.serverUnreachable : t.auth.errors.generic;
+      const message = t.auth.errors.generic;
       setAuthError(message);
       toast("error", message);
     }

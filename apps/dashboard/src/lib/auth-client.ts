@@ -6,29 +6,28 @@ import { getAuthBaseUrl } from "@/lib/api/urls";
 import { reportClientError } from "./error-reporting";
 
 /**
- * API base URL - auth requests go directly to the selected API origin.
- *
- * Local SaaS uses localhost:4100. Public-host dev and production use
- * api.openship.io so Better Auth can share cookies with app.openship.io.
+ * Resolve at call time so the browser always hits same-origin `/api/auth`
+ * under NO_API/proxy instead of a module-load snapshot of a dead API host.
  */
-const AUTH_BASE_URL = getAuthBaseUrl();
+function authClientOptions(): Parameters<typeof createAuthClient>[0] {
+  return {
+    baseURL: getAuthBaseUrl(),
+    fetchOptions: {
+      onError: (context) => {
+        if (!context.response?.headers.get("X-Request-ID"))
+          reportClientError(context.error, { component: "auth-client" });
+      },
+      credentials: "include",
+      retry: {
+        type: "linear",
+        attempts: 0,
+        delay: 0,
+      },
+    },
+  };
+}
 
-const clientOptions = {
-  baseURL: AUTH_BASE_URL,
-  fetchOptions: {
-    onError: (context) => {
-      if (!context.response?.headers.get("X-Request-ID"))
-        reportClientError(context.error, { component: "auth-client" });
-    },
-    credentials: "include",
-    // Disable retry to prevent infinite loops on 429
-    retry: {
-      type: "linear",
-      attempts: 0,
-      delay: 0,
-    },
-  },
-} satisfies Parameters<typeof createAuthClient>[0];
+const clientOptions = authClientOptions() satisfies Parameters<typeof createAuthClient>[0];
 
 export const authClient = createAuthClient({
   ...clientOptions,

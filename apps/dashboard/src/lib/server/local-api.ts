@@ -1,14 +1,19 @@
 import "server-only";
-import { randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
+import {
+  createHmac,
+  randomBytes,
+  scryptSync,
+  timingSafeEqual,
+} from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { cookies } from "next/headers";
 import { NO_API, NO_API_DEPLOYMENT_INFO } from "./no-api";
 
 /**
- * Stands in for the API while DASHBOARD_NO_API=true (development only).
- * Accounts and sessions live in apps/dashboard/data/, which git ignores.
- * Delete this file and the flag once the real API handles sign-in.
+ * Stands in for the API while DASHBOARD_NO_API=true.
+ * Session + account store are carried in signed HttpOnly cookies so signup
+ * and login work on serverless hosts (Vercel) without a shared filesystem.
  */
 export const LOCAL_API = NO_API;
 
@@ -24,45 +29,132 @@ type Session = {
 type Store = { accounts: Account[]; sessions: Session[] };
 type SessionData = { session: Session; user: User };
 
-const FILE = path.join(process.cwd(), "data", "local-accounts.json");
-const COOKIE = "shipchat.session_token";
+const FILE = process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME
+  ? path.join("/tmp", "shipchat-local-accounts.json")
+  : path.join(process.cwd(), "data", "local-accounts.json");
+const SESSION_COOKIE = "shipchat.session_token";
+const STORE_COOKIE = "shipchat.local_store";
+const SESSION_DATA_COOKIE = "shipchat.session_data";
+const SECRET =
+  process.env.SHIPCHAT_LOCAL_AUTH_SECRET ||
+  process.env.BETTER_AUTH_SECRET ||
+  process.env.AUTH_SECRET ||
+  "shipchat-local-dev-secret";
 const SOCIAL_NAMES = new Map([["google", "Google"], ["discord", "Discord"], ["github", "GitHub"], ["twitter", "X"]]);
 const WEEK = 7 * 24 * 60 * 60;
+let memoryStore: Store = { accounts: [], sessions: [] };
 
-function load(): Store {
-  return existsSync(FILE) ? (JSON.parse(readFileSync(FILE, "utf8")) as Store) : { accounts: [], sessions: [] };
+function b64url(buf: Buffer | string) {
+  return Buffer.from(buf).toString("base64url");
 }
-function save(store: Store) {
-  mkdirSync(path.dirname(FILE), { recursive: true });
-  writeFileSync(`${FILE}.tmp`, JSON.stringify(store, null, 2), { mode: 0o600 });
-  renameSync(`${FILE}.tmp`, FILE);
+function sign(payload: string) {
+  return createHmac("sha256", SECRET).update(payload).digest("base64url");
+}
+function seal(value: unknown): string {
+  const payload = b64url(JSON.stringify(value));
+  return `${payload}.${sign(payload)}`;
+}
+function open<T>(raw: string | undefined | null): T | null {
+  if (!raw) return null;
+  const i = raw.lastIndexOf(".");
+  if (i <= 0) return null;
+  const payload = raw.slice(0, i);
+  const mac = raw.slice(i + 1);
+  const expected = sign(payload);
+  try {
+    const a = Buffer.from(mac);
+    const b = Buffer.from(expected);
+    if (a.length !== b.length || !timingSafeEqual(a, b)) return null;
+    return JSON.parse(Buffer.from(payload, "base64url").toString("utf8")) as T;
+  } catch {
+    return null;
+  }
+}
+
+function readCookie(header: string | null, name: string) {
+  return new RegExp(`(?:^|;\\s*)${name.replace(/\./g, "\\.")}=([^;]+)`).exec(header ?? "")?.[1];
+}
+
+function loadFromDisk(): Store | null {
+  try {
+    if (existsSync(FILE)) return JSON.parse(readFileSync(FILE, "utf8")) as Store;
+  } catch {
+    /* ignore */
+  }
+  return null;
+}
+
+function load(req?: Request): Store {
+  const fromCookie = open<Store>(readCookie(req?.headers.get("cookie") ?? null, STORE_COOKIE));
+  if (fromCookie?.accounts) {
+    memoryStore = fromCookie;
+    return memoryStore;
+  }
+  const fromDisk = loadFromDisk();
+  if (fromDisk) memoryStore = fromDisk;
+  return memoryStore;
+}
+
+function persistDisk(store: Store) {
+  try {
+    mkdirSync(path.dirname(FILE), { recursive: true });
+    writeFileSync(`${FILE}.tmp`, JSON.stringify(store, null, 2), { mode: 0o600 });
+    renameSync(`${FILE}.tmp`, FILE);
+  } catch {
+    /* read-only host */
+  }
+}
+
+function cookieAttrs(maxAge: number) {
+  const secure = process.env.VERCEL ? "; Secure" : "";
+  return `Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${secure}`;
+}
+
+function authCookies(store: Store, session: SessionData | null, maxAge = WEEK): Headers {
+  const headers = new Headers();
+  headers.append("Set-Cookie", `${STORE_COOKIE}=${seal(store)}; ${cookieAttrs(maxAge)}`);
+  if (session) {
+    headers.append("Set-Cookie", `${SESSION_COOKIE}=${session.session.token}; ${cookieAttrs(maxAge)}`);
+    headers.append("Set-Cookie", `${SESSION_DATA_COOKIE}=${seal(session)}; ${cookieAttrs(maxAge)}`);
+  } else {
+    headers.append("Set-Cookie", `${SESSION_COOKIE}=; ${cookieAttrs(0)}`);
+    headers.append("Set-Cookie", `${SESSION_DATA_COOKIE}=; ${cookieAttrs(0)}`);
+  }
+  return headers;
 }
 
 const hashPassword = (password: string, salt: string) => scryptSync(password, salt, 64);
 const json = (body: unknown, status = 200, headers?: HeadersInit) => Response.json(body, { status, headers });
 const fail = (status: number, code: string, message: string) => json({ code, message }, status);
-const cookie = (token: string, maxAge: number) =>
-  ({ "Set-Cookie": `${COOKIE}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}` });
 const organization = (user: User) => ({
   id: `org_${user.id}`, name: `${user.name}'s workspace`, slug: `org-${user.id}`, logo: null, metadata: null, createdAt: user.createdAt,
 });
 
-function sessionForToken(store: Store, token: string | undefined): SessionData | null {
+function sessionFromRequest(req: Request, store: Store): SessionData | null {
+  const sealed = open<SessionData>(readCookie(req.headers.get("cookie"), SESSION_DATA_COOKIE));
+  if (sealed?.session && sealed.user && Date.parse(sealed.session.expiresAt) > Date.now()) {
+    return sealed;
+  }
+  const token = readCookie(req.headers.get("cookie"), SESSION_COOKIE);
   if (!token) return null;
   const session = store.sessions.find((s) => s.token === token && Date.parse(s.expiresAt) > Date.now());
   const user = session && store.accounts.find((a) => a.user.id === session.userId)?.user;
   return session && user ? { session, user } : null;
 }
 
-function currentSession(req: Request, store: Store) {
-  const token = new RegExp(`(?:^|;\\s*)${COOKIE.replace(".", "\\.")}=([^;]+)`).exec(req.headers.get("cookie") ?? "")?.[1];
-  return sessionForToken(store, token);
-}
-
-/** SSR session lookup — no HTTP hop when DASHBOARD_NO_API is on. */
+/** SSR session lookup — cookie-first so Vercel instances agree. */
 export async function getLocalSession(): Promise<SessionData | null> {
-  const token = (await cookies()).get(COOKIE)?.value;
-  return sessionForToken(load(), token);
+  const jar = await cookies();
+  const sealed = open<SessionData>(jar.get(SESSION_DATA_COOKIE)?.value);
+  if (sealed?.session && sealed.user && Date.parse(sealed.session.expiresAt) > Date.now()) {
+    return sealed;
+  }
+  const token = jar.get(SESSION_COOKIE)?.value;
+  if (!token) return null;
+  const store = open<Store>(jar.get(STORE_COOKIE)?.value) ?? load();
+  const session = store.sessions.find((s) => s.token === token && Date.parse(s.expiresAt) > Date.now());
+  const user = session && store.accounts.find((a) => a.user.id === session.userId)?.user;
+  return session && user ? { session, user } : null;
 }
 
 function startSession(store: Store, user: User) {
@@ -74,13 +166,15 @@ function startSession(store: Store, user: User) {
     activeOrganizationId: `org_${user.id}`,
   };
   store.sessions = [...store.sessions.filter((s) => Date.parse(s.expiresAt) > now.getTime()), session];
-  save(store);
-  return json({ redirect: false, token: session.token, user }, 200, cookie(session.token, WEEK));
+  memoryStore = store;
+  persistDisk(store);
+  const data = { session, user };
+  return json({ redirect: false, token: session.token, user }, 200, authCookies(store, data));
 }
 
 export async function handleLocalApi(req: Request, segments: string[]): Promise<Response> {
   const route = `${req.method} ${segments.join("/").replace(/^api\//, "")}`;
-  const store = load();
+  const store = load(req);
 
   if (route === "GET health" || route === "GET health/env") {
     return route === "GET health" ? json({ ok: true }) : json(NO_API_DEPLOYMENT_INFO);
@@ -128,11 +222,15 @@ export async function handleLocalApi(req: Request, segments: string[]): Promise<
     return fail(400, "NOT_AVAILABLE", "Password reset isn't available yet — create an account with email for now");
   }
 
-  const current = currentSession(req, store);
+  const current = sessionFromRequest(req, store);
   if (route === "GET auth/get-session") return json(current);
   if (route === "POST auth/sign-out") {
-    if (current) save({ ...store, sessions: store.sessions.filter((s) => s.token !== current.session.token) });
-    return json({ success: true }, 200, cookie("", 0));
+    if (current) {
+      store.sessions = store.sessions.filter((s) => s.token !== current.session.token);
+      memoryStore = store;
+      persistDisk(store);
+    }
+    return json({ success: true }, 200, authCookies(store, null, 0));
   }
   if (!current) return fail(route.includes(" auth/") ? 400 : 401, "NOT_AVAILABLE", "This isn't available yet");
 
