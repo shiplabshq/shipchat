@@ -298,11 +298,13 @@ function LoginPageInner() {
       onModeChange={(next) => {
         setAuthView(next);
         setAuthError(null);
+        // history.replaceState — router.replace remounts this page under
+        // Suspense and resets NAME→ORGANIZATION→EMAIL mid-flow.
         const params = new URLSearchParams(searchParams.toString());
         if (next === "signup") params.set("mode", "signup");
         else params.delete("mode");
         const query = params.toString();
-        router.replace(query ? `/auth?${query}` : "/auth");
+        window.history.replaceState(null, "", query ? `/auth?${query}` : "/auth");
       }}
       onLogin={handleLocalLogin}
       onSignup={handleLocalSignup}

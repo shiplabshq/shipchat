@@ -119,6 +119,12 @@ export default async function AuthLayout({
       authProviders={remoteInstance ? [] : deploymentInfo.authProviders ?? []}
       remoteInstance={remoteInstance}
     >
+      {/* TruHuddle auth CSS tokens/utilities — same sheets as the JS dump. */}
+      <link rel="stylesheet" href="/styles/truhuddle/ui-guidelines.css" />
+      <link rel="stylesheet" href="/styles/truhuddle/base.css" />
+      <link rel="stylesheet" href="/styles/truhuddle/shell.css" />
+      <link rel="stylesheet" href="/styles/truhuddle/workspace.css" />
+      <link rel="stylesheet" href="/styles/truhuddle/fonts-shell.css" />
       <div className="th-page">{children}</div>
     </AuthProviders>
   );
