@@ -770,6 +770,100 @@ function wireAgents(root: HTMLElement) {
   });
 }
 
+function wireCloud(root: HTMLElement) {
+  const page = root.querySelector<HTMLElement>(".md-page.md-scroll-page");
+  const title = page?.querySelector("h1")?.textContent || "";
+  if (!page || !title.includes("Cloud files")) return;
+
+  page.querySelectorAll<HTMLElement>("button").forEach((btn) => {
+    if (btn.dataset.wired === "1") return;
+    const label = (btn.textContent || "").replace(/\s+/g, " ").trim();
+    if (!label) return;
+    btn.dataset.wired = "1";
+    btn.addEventListener("click", (event) => {
+      if (btn.disabled) return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (label === "Clear unused files") {
+        flashControl(btn, "Unused files cleared");
+        return;
+      }
+      if (label === "All" || label === "Images" || label === "Audio") {
+        page.querySelectorAll<HTMLButtonElement>("button").forEach((peer) => {
+          const peerLabel = (peer.textContent || "").replace(/\s+/g, " ").trim();
+          if (peerLabel === "All" || peerLabel === "Images" || peerLabel === "Audio") {
+            peer.setAttribute("aria-pressed", peer === btn ? "true" : "false");
+            peer.classList.toggle("bg-subtle", peer === btn);
+          }
+        });
+        return;
+      }
+      flashControl(btn, "Folder opens here");
+    });
+  });
+}
+
+function wireBilling(root: HTMLElement) {
+  const page = root.querySelector<HTMLElement>(".md-page.md-scroll-page");
+  const title = page?.querySelector("h1")?.textContent || "";
+  if (!page || !title.includes("Billing")) return;
+
+  page.querySelectorAll<HTMLElement>("[data-billing-action]").forEach((el) => {
+    if (el.dataset.wired === "1") return;
+    el.dataset.wired = "1";
+    el.addEventListener("click", (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      const action = el.dataset.billingAction || "";
+      const messages: Record<string, string> = {
+        topup: "Checkout opens here",
+        invoices: "Invoices open here",
+        payment: "Payment opens here",
+        plan: "Plans open here",
+      };
+      flashControl(el, messages[action] || "Opens here");
+    });
+  });
+}
+
+function wireSupport(root: HTMLElement) {
+  const page = root.querySelector<HTMLElement>(".md-page.md-scroll-page");
+  const title = page?.querySelector("h1")?.textContent || "";
+  if (!page || !title.includes("Request features")) return;
+
+  const form = page.querySelector<HTMLFormElement>("[data-support-form]");
+  if (form && form.dataset.wired !== "1") {
+    form.dataset.wired = "1";
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      const titleInput = form.querySelector<HTMLInputElement>("#feature-title");
+      const details = form.querySelector<HTMLTextAreaElement>("#feature-details");
+      const submit = form.querySelector<HTMLElement>('[data-support-action="submit"]');
+      if (!titleInput?.value.trim()) {
+        titleInput?.focus();
+        return;
+      }
+      if (submit) flashControl(submit, "Request submitted");
+      titleInput.value = "";
+      if (details) details.value = "";
+    });
+  }
+
+  page.querySelectorAll<HTMLElement>('[data-support-action="vote"]').forEach((el) => {
+    if (el.dataset.wired === "1") return;
+    el.dataset.wired = "1";
+    el.addEventListener("click", (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      const text = (el.textContent || "").replace(/\s+/g, " ").trim();
+      const match = text.match(/(\d+)/);
+      const next = match ? Number(match[1]) + 1 : 1;
+      const label = el.querySelector(".inline-flex") || el;
+      label.textContent = `Upvoted · ${next}`;
+    });
+  });
+}
+
 function wireCallSystem(root: HTMLElement) {
   const page = root.querySelector<HTMLElement>(".md-page.md-scroll-page");
   const title = page?.querySelector("h1")?.textContent || "";
@@ -1278,6 +1372,9 @@ export function TruHuddleSandboxClient({ html }: Props) {
     wireDeveloper(host);
     wireAgents(host);
     wireCallSystem(host);
+    wireCloud(host);
+    wireBilling(host);
+    wireSupport(host);
     setRailHtml(readRailHtml(host));
 
     host.querySelectorAll('[aria-label="Notifications"]').forEach((btn) => {

@@ -1,9 +1,8 @@
-import { getDeploymentInfoOrNull } from "@/lib/server/session";
-import { ApiUnavailable } from "@/components/api-unavailable";
-import { SupportCenter } from "@/components/support/SupportCenter";
+"use client";
 
-export default async function SupportPage() {
-  const deployment = await getDeploymentInfoOrNull();
-  if (!deployment) return <ApiUnavailable />;
-  return <SupportCenter />;
+import { TruHuddleSandboxClient } from "@/components/truhuddle/sandbox/sandbox-client";
+import { TRUHUDDLE_SUPPORT_HTML } from "@/components/truhuddle/sandbox/support-markup";
+
+export default function SupportPage() {
+  return <TruHuddleSandboxClient html={TRUHUDDLE_SUPPORT_HTML} />;
 }
