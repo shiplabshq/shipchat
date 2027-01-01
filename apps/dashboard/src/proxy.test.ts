@@ -18,7 +18,7 @@ describe("dashboard proxy middleware", () => {
       expect(unstable_doesMiddlewareMatch({ config, nextConfig: {}, url })).toBe(false);
     },
   );
-  it.each(["/projects", "/login", "/api-docs"])("still matches page requests: %s", (url) => {
+  it.each(["/projects", "/auth", "/login", "/api-docs"])("still matches page requests: %s", (url) => {
     expect(unstable_doesMiddlewareMatch({ config, nextConfig: {}, url })).toBe(true);
   });
   it("mirrors a valid theme cookie for the initial server render", () => {
@@ -62,7 +62,7 @@ describe("dashboard proxy middleware", () => {
     const destination = "/apps/new/open-webui?projectId=proj_draft&deployment=dep_failed";
     const response = proxy(new NextRequest(`https://app.openship.io${destination}`));
     const login = new URL(response.headers.get("location")!);
-    expect(login.pathname).toBe("/login");
+    expect(login.pathname).toBe("/auth");
     expect(login.searchParams.get("returnTo")).toBe(destination);
   });
 
@@ -95,7 +95,7 @@ describe("dashboard proxy middleware", () => {
   ])("retains the customer email destination %s through login", (destination) => {
     const response = proxy(new NextRequest(`https://app.openship.io${destination}`));
     const login = new URL(response.headers.get("location")!);
-    expect(login.pathname).toBe("/login");
+    expect(login.pathname).toBe("/auth");
     expect(login.searchParams.get("returnTo")).toBe(destination);
   });
 
@@ -103,7 +103,7 @@ describe("dashboard proxy middleware", () => {
     "retains the library entry %s through login", (destination) => {
       const response = proxy(new NextRequest(`https://app.openship.io${destination}`));
       const login = new URL(response.headers.get("location")!);
-      expect(login.pathname).toBe("/login");
+      expect(login.pathname).toBe("/auth");
       expect(login.searchParams.get("returnTo")).toBe(destination);
     },
   );

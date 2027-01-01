@@ -72,7 +72,7 @@ export function OAuthButtons({
       // subdomain after the OAuth callback instead of returning to the app.
       const appOrigin = window.location.origin;
       const cb = new URL(callbackURL, appOrigin).toString();
-      const errorCb = new URL("/login", appOrigin).toString();
+      const errorCb = new URL("/auth", appOrigin).toString();
       // better-auth resolves sign-in errors into `{ error }` rather than
       // throwing, so inspecting the return value is what actually surfaces a
       // misconfigured/failed provider — the try/catch only covers thrown

@@ -133,6 +133,7 @@ export function getCloudDesktopHandoffUrl(options: {
 
 export function buildAuthPageHref(
   route:
+    | "/auth"
     | "/login"
     | "/register"
     | "/authorize"
@@ -162,7 +163,7 @@ export function buildAuthPageHref(
 
 /** Preserve an allowlisted destination through the server-side auth gates. */
 export function authContinuationHref(
-  route: "/login" | "/select-organization",
+  route: "/auth" | "/login" | "/select-organization",
   destination: string | null,
 ): string {
   const returnTo =

@@ -52,7 +52,7 @@ function AuthorizePageInner() {
 
   // Preserve the desktop-cloud flow marker so login/register/OAuth
   // return to /authorize instead of falling back to the normal app flow.
-  const loginUrl = buildAuthPageHref("/login", searchParams);
+  const loginUrl = buildAuthPageHref("/auth", searchParams);
 
   const handleAuthorize = async () => {
     if (!callback || !state || !codeChallenge || authorizationInFlight.current) return;

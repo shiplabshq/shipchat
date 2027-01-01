@@ -166,7 +166,7 @@ describe("second factor challenge", () => {
     await submit();
     expect(container.textContent).toContain(authCopy.expired);
     expect(container.querySelector("form")).toBeNull();
-    expect(container.querySelector("a")?.href).toContain("/login?returnTo=");
+    expect(container.querySelector("a")?.href).toContain("/auth?returnTo=");
   });
 
   it("preserves recovery-code case and resumes only the server's verified continuation", async () => {

@@ -146,7 +146,7 @@ it("offers sign-in for an expired session without changing the organization", as
   h.setActive.mockResolvedValueOnce({ error: { status: 401 } });
   await render(<CloudBillingLink organizationId="org-b" tab="overview" />);
   expect(h.setOrg).not.toHaveBeenCalled();
-  expect(container.querySelector('[role="alert"] a[href="/login"]')).not.toBeNull();
+  expect(container.querySelector('[role="alert"] a[href="/auth"]')).not.toBeNull();
   expect(container.textContent).not.toContain(copy.wrongOrganization);
 });
 

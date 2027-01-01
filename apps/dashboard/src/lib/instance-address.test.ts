@@ -7,7 +7,7 @@ describe("Desktop instance addresses", () => {
     (value) => {
       expect(parseInstanceAddress(value)).toEqual({
         origin: "https://ops.example.test",
-        nextPath: "/login",
+        nextPath: "/auth",
       });
     },
   );
@@ -42,7 +42,7 @@ describe("Desktop instance addresses", () => {
   it("keeps explicit loopback addresses for local instances", () => {
     expect(parseInstanceAddress("http://127.0.0.1:4000")).toEqual({
       origin: "http://127.0.0.1:4000",
-      nextPath: "/login",
+      nextPath: "/auth",
     });
   });
 });

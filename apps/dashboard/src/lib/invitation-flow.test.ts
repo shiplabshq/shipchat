@@ -12,7 +12,7 @@ describe("invitation auth continuation", () => {
   it("builds the one canonical claim path and preserves it through auth", () => {
     expect(invitationClaimPath("inv_A-b_1")).toBe("/accept-invite/inv_A-b_1");
     expect(invitationLoginHref("inv_A-b_1")).toBe(
-      "/login?returnTo=%2Faccept-invite%2Finv_A-b_1",
+      "/auth?returnTo=%2Faccept-invite%2Finv_A-b_1",
     );
     expect(invitationRegisterHref("inv_A-b_1")).toBe(
       "/register?returnTo=%2Faccept-invite%2Finv_A-b_1",

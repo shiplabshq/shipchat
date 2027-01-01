@@ -59,6 +59,9 @@ function cloudPartner(target: Target): Target {
 // runtime-bool. NEXT_PUBLIC_* values are inlined at build time, so we
 // compare strings to stay deterministic across SSR + client bundles.
 
+// NEXT_PUBLIC_API_PROXY is forced on in next.config when DASHBOARD_NO_API is
+// the default (no separate API process yet). That keeps browser auth on the
+// same-origin /api/proxy stub instead of a dead API host.
 const API_PROXY_ENABLED =
   typeof process !== "undefined" && process.env.NEXT_PUBLIC_API_PROXY === "true";
 

@@ -14,7 +14,7 @@ describe.each([false, true])("dashboard framing protection (API proxy: %s)", (ap
 
     for (const path of [
       "/",
-      "/login?returnTo=%2Fprojects",
+      "/auth?returnTo=%2Fprojects",
       "/two-factor",
       "/projects/proj_test/settings",
       "/missing.html",

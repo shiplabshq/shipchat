@@ -291,7 +291,7 @@ describe("billing recovery messages", () => {
       </I18nProvider>,
     );
 
-    expect(html).toContain('href="/login"');
+    expect(html).toContain('href="/auth"');
     expect(html).toContain("Sign in to view billing");
   });
 });

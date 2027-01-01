@@ -14,7 +14,7 @@ function buildLoginHref(searchParams: URLSearchParams): string {
   const back = new URLSearchParams(searchParams.toString());
   back.set(RETRY_PARAM, "1");
   const qs = back.toString();
-  return `/login?returnTo=${encodeURIComponent(`/mcp/authorize?${qs}`)}`;
+  return `/auth?returnTo=${encodeURIComponent(`/mcp/authorize?${qs}`)}`;
 }
 
 function McpAuthorizeInner() {

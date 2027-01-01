@@ -97,7 +97,7 @@ it("does not refresh GitHub as a new workspace when the session clears before na
   session = null;
   home.mockImplementation(async () => unauthorized());
   await render();
-  expect(router.replace).toHaveBeenCalledWith("/login");
+  expect(router.replace).toHaveBeenCalledWith("/auth");
   await render(null);
   expect(requested).not.toHaveBeenCalled();
   expect(container.textContent).not.toContain("Unauthorized");
@@ -136,7 +136,7 @@ it("stops dashboard requests and clears the workspace as soon as sidebar logout 
   expect(button).not.toBeNull();
   await act(async () => button!.click());
   expect(signOut).toHaveBeenCalledTimes(1);
-  expect(router.replace).toHaveBeenCalledWith("/login");
+  expect(router.replace).toHaveBeenCalledWith("/auth");
   expect(getActiveOrganizationId()).toBeNull();
   expect(localStorage.getItem("openship.activeOrgId")).toBeNull();
   session = null;

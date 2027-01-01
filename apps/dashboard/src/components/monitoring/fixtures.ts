@@ -193,7 +193,7 @@ export function mockGeo(): AnalyticsGeoResponse {
       { path: "/api/v1/users/:id/subscriptions/:id/invoices", count: 4108 },
       { path: "/pricing", count: 3204 },
       { path: "/docs/getting-started/installation", count: 2108 },
-      { path: "/login", count: 1877 },
+      { path: "/auth", count: 1877 },
       { path: "other", count: 1204 },
     ],
     // A realistic spread, including nginx's `0` (client vanished before a response) so the

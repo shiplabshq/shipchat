@@ -129,7 +129,7 @@ describe("Desktop invitation confirmation", () => {
     expect(h.connect).not.toHaveBeenCalled();
   });
 
-  it.each(["/accept-invite/current", "/login", "/register", "/two-factor"])(
+  it.each(["/accept-invite/current", "/auth", "/login", "/register", "/two-factor"])(
     "keeps the next link pending while the current invitation uses %s",
     async (path) => {
       h.pathname = path;

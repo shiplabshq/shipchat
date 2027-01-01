@@ -36,7 +36,7 @@ function VerifyEmailContent() {
   const fromSignup = searchParams.get("signup") === "1";
   const { toast } = useToast();
   const { t } = useI18n();
-  const loginHref = buildAuthPageHref("/login", searchParams);
+  const loginHref = buildAuthPageHref("/auth", searchParams);
   const resetHref = buildAuthPageHref("/forgot-password", searchParams);
 
   const [status, setStatus] = useState<"pending" | "verifying" | "verified" | "error">(

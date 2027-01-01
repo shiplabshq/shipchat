@@ -16,5 +16,5 @@ export default async function RegisterPage({
     else if (Array.isArray(value) && value[0]) q.set(key, value[0]);
   }
   q.set("mode", "signup");
-  redirect(`/login?${q.toString()}`);
+  redirect(`/auth?${q.toString()}`);
 }

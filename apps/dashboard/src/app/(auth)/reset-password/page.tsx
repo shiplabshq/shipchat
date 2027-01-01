@@ -126,7 +126,7 @@ function ResetPasswordForm() {
         description={t.auth.resetPassword.doneDescription}
         email={done.email}
         actionLabel={t.auth.resetPassword.doneAction}
-        actionHref={buildAuthPageHref("/login", searchParams)}
+        actionHref={buildAuthPageHref("/auth", searchParams)}
       />
     );
   }
@@ -230,7 +230,7 @@ function ResetPasswordForm() {
       </form>
 
       <p className="mt-8 text-center text-sm text-muted-foreground">
-        <Link href={buildAuthPageHref("/login", searchParams)} className="font-medium text-foreground transition-colors hover:underline">
+        <Link href={buildAuthPageHref("/auth", searchParams)} className="font-medium text-foreground transition-colors hover:underline">
           {t.auth.resetPassword.backToSignIn}
         </Link>
       </p>

@@ -99,7 +99,7 @@ export function existingAccountEmail(
   user: { name?: string | null; email: string },
   dashboardUrl: string,
 ) {
-  const login = new URL("/login", dashboardUrl).href;
+  const login = new URL("/auth", dashboardUrl).href;
   const reset = new URL("/forgot-password", dashboardUrl).href;
   return {
     subject: "Sign in to your OpenShip account",

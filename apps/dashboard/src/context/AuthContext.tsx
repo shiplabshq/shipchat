@@ -31,7 +31,7 @@ type AuthState = {
   isLoading: boolean;
   /** Shorthand: `!!user` - safe to use after `isLoading` is false. */
   isLoggedIn: boolean;
-  /** Sign the user out and redirect to `/login`. */
+  /** Sign the user out and redirect to `/auth`. */
   logout: () => Promise<void>;
 };
 
@@ -84,7 +84,7 @@ export function AuthProvider({
     const result = await signOut();
     if (result.error) throw result.error;
     if (onSessionEnd) setSignedOut(true);
-    else router.replace("/login");
+    else router.replace("/auth");
   }, [onSessionEnd, router]);
 
   // A missing client session during hydration or a failed network probe is
@@ -93,7 +93,7 @@ export function AuthProvider({
   useEffect(() => {
     if (!onSessionEnd || !sessionEnded) return;
     onSessionEnd();
-    router.replace("/login");
+    router.replace("/auth");
   }, [onSessionEnd, sessionEnded, router]);
 
   // Stop account-scoped effects before they see an anonymous workspace.

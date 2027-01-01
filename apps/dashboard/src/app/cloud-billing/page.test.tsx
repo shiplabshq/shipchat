@@ -19,7 +19,7 @@ it("preserves the organization and top-up destination when an email is opened wh
     Page({ searchParams: Promise.resolve({ organizationId: "org-one", tab: "topups" }) }),
   ).rejects.toThrow("redirect");
   const login = new URL(h.redirect.mock.calls[0][0], "https://dashboard.test");
-  expect(login.pathname).toBe("/login");
+  expect(login.pathname).toBe("/auth");
   expect(validateReturnTo(login.searchParams.get("returnTo"))).toBe(
     "/cloud-billing?organizationId=org-one&tab=topups",
   );

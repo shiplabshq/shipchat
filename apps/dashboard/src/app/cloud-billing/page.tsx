@@ -21,7 +21,7 @@ export default async function Page({
     const query = new URLSearchParams({ organizationId, tab });
     if (workspaceId) query.set("workspaceId", workspaceId);
     const destination = `/cloud-billing?${query}`;
-    redirect(`/login?${new URLSearchParams({ returnTo: destination })}`);
+    redirect(`/auth?${new URLSearchParams({ returnTo: destination })}`);
   }
   if (organizationId && session.session?.activeOrganizationId === organizationId) {
     redirect(scopedBillingHref(`/billing/${tab}`, { workspaceId, organizationId }));

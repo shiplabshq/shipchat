@@ -27,11 +27,18 @@ const nextConfig = {
   turbopack: {
     root: path.resolve(__dirname, "../.."),
   },
+  // Client auth/API helpers only look at NEXT_PUBLIC_API_PROXY. When NO_API
+  // (default) turns rewrites on, force the public flag too — otherwise the
+  // browser still posts to the split API host and signup/login fail with
+  // "couldn't reach API".
+  env: API_PROXY ? { NEXT_PUBLIC_API_PROXY: "true" } : undefined,
   async redirects() {
     return [
       { source: "/affiliates/:path*", destination: "/referrals/:path*", permanent: true },
       { source: "/servers/new", has: [{ type: "query", key: "provider", value: "oblien" }], missing: [{ type: "query", key: "setup" }, { type: "query", key: "edit" }], destination: "/providers/oblien/compute", permanent: false },
       { source: "/servers", has: [{ type: "query", key: "tab", value: "accounts" }], destination: "/providers", permanent: false },
+      { source: "/login", destination: "/auth", permanent: false },
+      { source: "/login/:path*", destination: "/auth", permanent: false },
     ];
   },
   async headers() {

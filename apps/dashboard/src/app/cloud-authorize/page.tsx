@@ -168,7 +168,7 @@ function CloudAuthorizeInner() {
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
         // Session expired between page load and click — bounce to login.
-        router.replace(`/login?returnTo=${encodeURIComponent(buildReturnTo(new URLSearchParams(searchParams.toString())))}`);
+        router.replace(`/auth?returnTo=${encodeURIComponent(buildReturnTo(new URLSearchParams(searchParams.toString())))}`);
         return;
       }
       if (getApiErrorCode(err) === "INVALID_USER_CODE" || getApiErrorCode(err) === "MISSING_USER_CODE") {
@@ -268,7 +268,7 @@ function CloudAuthorizeInner() {
       <CloudAuthorizationIdentity
         session={session}
         disabled={submitting}
-        loginUrl={`/login?returnTo=${encodeURIComponent(buildReturnTo(new URLSearchParams(searchParams.toString())))}`}
+        loginUrl={`/auth?returnTo=${encodeURIComponent(buildReturnTo(new URLSearchParams(searchParams.toString())))}`}
       >
         {(ready) => (
           <>

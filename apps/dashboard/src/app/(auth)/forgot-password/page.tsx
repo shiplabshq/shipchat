@@ -86,7 +86,7 @@ function ForgotPasswordForm() {
 
         <p className="mt-8 text-center text-sm text-muted-foreground">
           <Link
-            href={buildAuthPageHref("/login", searchParams)}
+            href={buildAuthPageHref("/auth", searchParams)}
             className="inline-flex items-center gap-1 font-medium text-foreground transition-colors hover:underline"
           >
             <UiIcon name="arrow-left" className="size-3.5" />

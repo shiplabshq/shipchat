@@ -12,8 +12,8 @@ it("keeps the invitation through verification and back to login", () => {
   if (next.kind !== "verify") throw new Error("Expected verification");
   const verification = new URL(next.href, "https://ops.example.test");
   expect(verification.searchParams.get("email")).toBe("person+team@example.test");
-  expect(buildAuthPageHref("/login", verification.searchParams)).toBe(
-    "/login?returnTo=%2Faccept-invite%2Finv_1",
+  expect(buildAuthPageHref("/auth", verification.searchParams)).toBe(
+    "/auth?returnTo=%2Faccept-invite%2Finv_1",
   );
 });
 

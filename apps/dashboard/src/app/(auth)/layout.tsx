@@ -29,13 +29,13 @@ export default async function AuthLayout({
 }: {
   children: React.ReactNode;
 }) {
-  // Only redirect away from /login if the BROWSER has a real session
+  // Only redirect away from /auth if the BROWSER has a real session
   // cookie. In desktop zero-auth mode the api auto-provisions a
   // session and sets the cookie on its OWN response (server-to-server
   // hop) — the browser never receives it, so server-side getSession
   // returning truthy doesn't mean the user is actually logged in here.
   // Without this gate we hit the classic redirect loop:
-  //   / → proxy.ts (no cookie) → /login → layout (session truthy) →
+  //   / → proxy.ts (no cookie) → /auth → layout (session truthy) →
   //   redirect("/") → /  → loop.
   const hdrs = await headers();
   const cookieHeader = hdrs.get("cookie") ?? "";
@@ -49,7 +49,7 @@ export default async function AuthLayout({
     : "";
   const params = new URLSearchParams(query);
   const isOrgChooser = pathWithSearch.split("?")[0] === "/select-organization";
-  if (!session && isOrgChooser) redirect(authContinuationHref("/login", pathWithSearch));
+  if (!session && isOrgChooser) redirect(authContinuationHref("/auth", pathWithSearch));
 
   if (session) {
     // proxy.ts (middleware) stamps the original pathname+search onto

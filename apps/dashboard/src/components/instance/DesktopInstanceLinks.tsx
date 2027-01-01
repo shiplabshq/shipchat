@@ -23,7 +23,7 @@ export function DesktopInstanceLinks() {
     const path = pathname ?? window.location.pathname;
     if (
       isInvitationClaimPath(path) ||
-      (["/login", "/register", "/two-factor"].includes(path) &&
+      (["/auth", "/login", "/register", "/two-factor"].includes(path) &&
         isInvitationClaimPath(new URLSearchParams(window.location.search).get("returnTo") ?? ""))
     )
       return;

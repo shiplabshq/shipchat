@@ -272,7 +272,7 @@ describe("Cloud consent identity and switching", () => {
       expect(window.location.pathname).toBe("/cloud-authorize");
       await act(async () => finish({ data: { success: true } }));
       const url = new URL(window.location.href);
-      expect(url.pathname).toBe("/login");
+      expect(url.pathname).toBe("/auth");
       expect(h.header).toHaveBeenCalledWith(null);
       if (desktop)
         expect(Object.fromEntries(url.searchParams)).toEqual(

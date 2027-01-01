@@ -19,7 +19,7 @@ import {
 it("keeps a repository button's source, branch, referral and destination through auth links", () => {
   const source = parseDeploySource({ repo: "https://github.com/owner/repository", branch: "release/v2" });
   const returnTo = deploySetupHref(source, "server", "AF-COMMUNITY");
-  for (const route of ["/login", "/register"] as const) {
+  for (const route of ["/auth", "/register"] as const) {
     const params = new URLSearchParams({ returnTo });
     const auth = new URL(buildAuthPageHref(route, params), "https://app.openship.io");
     expect(auth.searchParams.get("returnTo")).toBe(returnTo);
@@ -68,11 +68,11 @@ describe("app installation post-auth return", () => {
   });
 
   it("keeps the app across login, registration, verification, 2FA and organization selection", () => {
-    let href = authContinuationHref("/login", destination);
+    let href = authContinuationHref("/auth", destination);
     href = buildAuthPageHref("/register", new URL(href, "https://app.openship.io").searchParams);
     href = emailVerificationHref("user@example.test", new URL(href, "https://app.openship.io").searchParams);
     expect(getPostAuthRedirect(new URL(href, "https://app.openship.io").searchParams)).toBe(destination);
-    for (const route of ["/two-factor", "/select-organization", "/forgot-password", "/reset-password", "/login"] as const) {
+    for (const route of ["/two-factor", "/select-organization", "/forgot-password", "/reset-password", "/auth"] as const) {
       href = buildAuthPageHref(route, new URL(href, "https://app.openship.io").searchParams);
       expect(getPostAuthRedirect(new URL(href, "https://app.openship.io").searchParams)).toBe(destination);
     }
@@ -85,7 +85,7 @@ describe("app installation post-auth return", () => {
     "/apps/new/minio\n", "/settings", "/apps/new/minio" + "?x=" + "x".repeat(512),
   ])("rejects an unsafe or unrelated continuation: %s", (input) => {
     expect(validateReturnTo(input)).toBeNull();
-    expect(authContinuationHref("/login", input)).toBe("/login");
+    expect(authContinuationHref("/auth", input)).toBe("/auth");
   });
 });
 
@@ -96,7 +96,7 @@ it("preserves a landing-page plan purchase through login without allowing arbitr
     expect(validateReturnTo(`${manage}&interval=monthly`)).toBeNull();
   }
   const destination = "/billing/plans?newServer=1&plan=starter&startCheckout=1&checkoutIntent=72e918ec-8d9c-4b81-bf43-7a5790ca239a";
-  const login = authContinuationHref("/login", destination);
+  const login = authContinuationHref("/auth", destination);
   const signup = buildAuthPageHref("/register", new URL(login, "https://app.openship.io").searchParams);
   expect(getPostAuthRedirect(new URL(signup, "https://app.openship.io").searchParams)).toBe(destination);
   for (const unsafe of ["//evil.test/billing/plans", "/billing/plans/../../settings", "/billing/plans\\evil.test", "/billing/plans%2fextra", "/billing/payment"])
@@ -109,7 +109,7 @@ it("only resumes the ticket form and scoped billing URLs used in customer email"
     "/resources?product=email&organizationId=org_one",
     "/resources?product=email&serviceId=managed-mail-one&organizationId=org_one&tab=payment",
   ]) {
-    const login = new URL(authContinuationHref("/login", path), "https://app.openship.io");
+    const login = new URL(authContinuationHref("/auth", path), "https://app.openship.io");
     expect(getPostAuthRedirect(login.searchParams)).toBe(path);
   }
   for (const path of [
@@ -124,7 +124,7 @@ it("only resumes the ticket form and scoped billing URLs used in customer email"
 
 it.each(["monthly", "annual"] as const)("keeps a referral and %s plan through signup, verification and organization selection", (interval) => {
   const destination = newServerBillingHref("team", { planId: "starter", interval, startCheckout: true, referralCode: "AF-PARTNER" });
-  let href = authContinuationHref("/login", destination);
+  let href = authContinuationHref("/auth", destination);
   for (const route of ["/register", "/two-factor", "/select-organization"] as const) {
     href = buildAuthPageHref(route, new URL(href, "https://app.openship.io").searchParams);
     expect(getPostAuthRedirect(new URL(href, "https://app.openship.io").searchParams)).toBe(destination);
@@ -137,14 +137,14 @@ it.each(["monthly", "annual"] as const)("keeps a referral and %s plan through si
 describe("repository library post-auth return", () => {
   it.each(["/library", "/library/migrate", "/library/migrate?from=railway", "/library/migrate?from=vercel", "/library/migrate?from=server"])(
     "preserves %s through the existing auth continuation", (destination) => {
-      let href = authContinuationHref("/login", destination);
+      let href = authContinuationHref("/auth", destination);
       for (const route of ["/register", "/two-factor", "/select-organization"] as const) {
         href = buildAuthPageHref(route, new URL(href, "https://app.openship.io").searchParams);
         expect(getPostAuthRedirect(new URL(href, "https://app.openship.io").searchParams)).toBe(destination);
       }
       href = emailVerificationHref("user@example.test", new URL(href, "https://app.openship.io").searchParams);
       expect(getPostAuthRedirect(new URL(href, "https://app.openship.io").searchParams)).toBe(destination);
-      expect(new URL(authContinuationHref("/login", href.replace("/verify-email", "/select-organization")), "https://app.openship.io").searchParams.get("returnTo")).toBe(destination);
+      expect(new URL(authContinuationHref("/auth", href.replace("/verify-email", "/select-organization")), "https://app.openship.io").searchParams.get("returnTo")).toBe(destination);
     },
   );
 
@@ -204,8 +204,8 @@ it("preserves a signed MCP query through login and MFA without accepting oversiz
   });
   const destination = `/mcp/authorize?${query}`;
   expect(destination.length).toBeGreaterThan(512);
-  let href = authContinuationHref("/login", destination);
-  for (const route of ["/register", "/two-factor", "/login"] as const) {
+  let href = authContinuationHref("/auth", destination);
+  for (const route of ["/register", "/two-factor", "/auth"] as const) {
     href = buildAuthPageHref(route, new URL(href, "https://app.example").searchParams);
     expect(getPostAuthRedirect(new URL(href, "https://app.example").searchParams)).toBe(destination);
   }

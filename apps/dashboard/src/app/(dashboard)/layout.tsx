@@ -118,7 +118,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
       if (controller && controller.role !== "active") return <InstanceRecovery initial={controller} />;
     }
     if (session === undefined && !NO_API) return <ApiUnavailable />;
-    redirect(authContinuationHref("/login", destination));
+    redirect(authContinuationHref("/auth", destination));
   }
 
   // Org chooser gate. If the session has no explicit activeOrganizationId

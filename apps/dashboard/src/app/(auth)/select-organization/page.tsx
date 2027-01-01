@@ -223,7 +223,7 @@ function SelectOrganization() {
     try {
       await signOut();
     } finally {
-      router.push(buildAuthPageHref("/login", searchParams));
+      router.push(buildAuthPageHref("/auth", searchParams));
     }
   };
 

@@ -124,7 +124,7 @@ export function CloudBillingLink({
         )}
         {failure === "signIn" && (
           <Button asChild>
-            <Link href="/login">{unavailable.signInRequired.signIn}</Link>
+            <Link href="/auth">{unavailable.signInRequired.signIn}</Link>
           </Button>
         )}
         <Button asChild variant="secondary">

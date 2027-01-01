@@ -50,7 +50,7 @@ export function InstanceRecovery({ initial }: { initial: InstanceStatus }) {
         </Button>
         {initial.connection && (
           <Button asChild>
-            <Link href="/login">{rec.signInRemote}</Link>
+            <Link href="/auth">{rec.signInRemote}</Link>
           </Button>
         )}
       </div>

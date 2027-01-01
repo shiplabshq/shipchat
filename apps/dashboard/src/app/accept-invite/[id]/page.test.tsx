@@ -173,6 +173,6 @@ it("keeps the invitation when switching from the wrong signed-in account", async
     const button = [...container.querySelectorAll("button")].find(item => item.textContent === m.switchAccount)!;
     await act(async () => button.click());
     expect(h.signOut).toHaveBeenCalledOnce();
-    expect(navigate).toHaveBeenCalledWith("/login?returnTo=%2Faccept-invite%2Finvite1");
+    expect(navigate).toHaveBeenCalledWith("/auth?returnTo=%2Faccept-invite%2Finvite1");
   } finally { navigate.mockRestore(); }
 });

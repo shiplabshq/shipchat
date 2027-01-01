@@ -52,7 +52,7 @@ it("preserves the deploy button's repository, branch and destination through sig
   h.headers.set("x-pathname-with-search", target);
   h.session.mockResolvedValue(null);
   await expect(DashboardLayout({ children: null })).rejects.toEqual({
-    redirect: `/login?${new URLSearchParams({ returnTo: target })}`,
+    redirect: `/auth?${new URLSearchParams({ returnTo: target })}`,
   });
 });
 
@@ -73,7 +73,7 @@ beforeEach(() => {
 it("preserves an app deep link when a present session cookie has expired", async () => {
   h.session.mockResolvedValue(null);
   await expect(DashboardLayout({ children: null })).rejects.toEqual({
-    redirect: `/login?${new URLSearchParams({ returnTo: app })}`,
+    redirect: `/auth?${new URLSearchParams({ returnTo: app })}`,
   });
 });
 
@@ -87,21 +87,21 @@ it("carries the selected app to the organization chooser without bouncing back b
 });
 
 it("returns an already signed-in visitor from login to the selected app", async () => {
-  h.headers.set("x-pathname-with-search", `/login?${new URLSearchParams({ returnTo: app })}`);
+  h.headers.set("x-pathname-with-search", `/auth?${new URLSearchParams({ returnTo: app })}`);
   await expect(AuthLayout({ children: null })).rejects.toEqual({ redirect: app });
 });
 
 it("rejects unsafe continuations even when a session has expired", async () => {
   h.session.mockResolvedValue(null);
   h.headers.set("x-pathname-with-search", "//evil.test/apps/new/minio");
-  await expect(DashboardLayout({ children: null })).rejects.toEqual({ redirect: "/login" });
+  await expect(DashboardLayout({ children: null })).rejects.toEqual({ redirect: "/auth" });
 });
 
 it("retains the app if the session expires while choosing an organization", async () => {
   h.session.mockResolvedValue(null);
   h.headers.set("x-pathname-with-search", chooser);
   await expect(AuthLayout({ children: null })).rejects.toEqual({
-    redirect: `/login?${new URLSearchParams({ returnTo: app })}`,
+    redirect: `/auth?${new URLSearchParams({ returnTo: app })}`,
   });
 });
 

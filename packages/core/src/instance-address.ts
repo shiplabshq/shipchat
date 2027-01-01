@@ -29,13 +29,13 @@ export function parseInstanceAddress(value: string): { origin: string; nextPath:
       ),
       nextPath: `/accept-invite/${invitation[1]!}`,
     };
-  return { origin: instanceOrigin(normalized), nextPath: "/login" };
+  return { origin: instanceOrigin(normalized), nextPath: "/auth" };
 }
 
 function connectionAddress(value: string): string {
   const parsed = parseInstanceAddress(value);
   if (!parsed) throw new Error("Use a valid instance or invitation address.");
-  return parsed.origin + (parsed.nextPath === "/login" ? "" : parsed.nextPath);
+  return parsed.origin + (parsed.nextPath === "/auth" || parsed.nextPath === "/login" ? "" : parsed.nextPath);
 }
 
 /** No session, password, pairing token or role travels in a Desktop link.

@@ -95,7 +95,7 @@ it("shows the live Cloud cards, defaults to monthly and continues the selected p
 
 it("preserves yearly selection and keeps generic sign-in browse-only", async () => {
   await render();
-  const signIn = host.querySelector<HTMLAnchorElement>('a[href^="/login?"]')!;
+  const signIn = host.querySelector<HTMLAnchorElement>('a[href^="/auth?"]')!;
   const destination = new URL(signIn.href).searchParams.get("returnTo")!;
   expect(validateReturnTo(destination)).toBe(destination);
   expect(destination).toBe(`/billing/plans?newServer=1&ref=${code}`);
@@ -145,7 +145,7 @@ it("waits for referral validation without exposing an unverified checkout or sig
   );
   await render();
   expect(titles()).toEqual([]);
-  expect(host.querySelector('a[href^="/login?"]')).toBeNull();
+  expect(host.querySelector('a[href^="/auth?"]')).toBeNull();
   expect(button(baseDictionary.auth.login.submit).disabled).toBe(true);
   expect(h.push).not.toHaveBeenCalled();
   await act(async () => resolve(offer));
@@ -159,7 +159,7 @@ it("preserves an unavailable referral through selection and sign-in so checkout 
   expect(h.push).not.toHaveBeenCalled();
   await click("Choose Starter");
   expect(target().searchParams.get("ref")).toBe(code);
-  const signIn = host.querySelector<HTMLAnchorElement>('a[href^="/login?"]')!;
+  const signIn = host.querySelector<HTMLAnchorElement>('a[href^="/auth?"]')!;
   expect(new URL(signIn.href).searchParams.get("returnTo")).toBe(
     `/billing/plans?newServer=1&ref=${code}`,
   );

@@ -66,7 +66,7 @@ export function ReferralLanding({ code }: { code: string }) {
         </Link>
         {ready ? (
           <Button variant="secondary" asChild>
-            <Link href={`/login?${new URLSearchParams({ returnTo: destination })}`}>
+            <Link href={`/auth?${new URLSearchParams({ returnTo: destination })}`}>
               {t.auth.login.submit}
             </Link>
           </Button>

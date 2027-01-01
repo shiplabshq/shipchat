@@ -31,7 +31,7 @@ export interface InvitationPreviewResponse {
 
 export function invitationLoginHref(invitationId: string): string {
   const returnTo = invitationClaimPath(invitationId);
-  return `/login?returnTo=${encodeURIComponent(returnTo)}`;
+  return `/auth?returnTo=${encodeURIComponent(returnTo)}`;
 }
 
 export function invitationRegisterHref(invitationId: string): string {

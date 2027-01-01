@@ -96,7 +96,7 @@ it("lets the provider carry only signed page parameters and preserve repeated re
 });
 
 it("keeps an ordinary sign-in free of OAuth continuation data", async () => {
-  window.history.replaceState(null, "", "/login?returnTo=%2Fprojects");
+  window.history.replaceState(null, "", "/auth?returnTo=%2Fprojects");
   await authClient.signIn.email({ email: "owner@example.test", password: "test-password" });
   expect(requests[0]?.body).toEqual({ email: "owner@example.test", password: "test-password" });
 });

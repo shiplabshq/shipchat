@@ -11,24 +11,17 @@ import { parseThemeCookie, THEME_COOKIE, THEME_HEADER } from "@/lib/theme-cookie
 
 const PUBLIC_ROUTES = [
   "/r/",
+  "/auth",
   "/login",
   "/two-factor",
   "/register",
   "/forgot-password",
   "/reset-password",
   "/verify-email",
-  // Better Auth redirects browser-flow failures here. It must remain visible
-  // without a session or the middleware turns the useful error back into a
-  // silent login redirect.
-  "/auth/error",
-  // Callback pages report OAuth errors or call the authenticated API to finish
-  // installation. They must render even if the popup has no dashboard cookie;
-  // redirecting to login loses the callback query and leaves the opener waiting.
-  "/auth/callback/",
   "/authorize",
   "/onboarding",
   // The MCP OAuth consent page. It must reach its own render even without a
-  // session cookie, because it sends the user to /login with a `returnTo` that
+  // session cookie, because it sends the user to /auth with a `returnTo` that
   // comes BACK here and resumes the client's authorize. The consent page owns
   // the complete authorize query and the login handoff.
   "/mcp/authorize",
@@ -48,7 +41,7 @@ export function proxy(req: NextRequest) {
   // navigations; applying it to /api/* breaks single-host proxy mode
   // (NEXT_PUBLIC_API_PROXY=true), where the sign-in POST itself goes to
   // /api/proxy/api/auth/sign-in/email — with no session cookie yet, it
-  // was being bounced to /login, making login impossible. API auth is
+  // was being bounced to /auth, making login impossible. API auth is
   // enforced by the API process, which returns 401 rather than a redirect.
   if (pathname.startsWith("/api/")) return NextResponse.next();
 
@@ -56,14 +49,14 @@ export function proxy(req: NextRequest) {
   const hasCookie = req.cookies.getAll().some((c) => c.name.endsWith(SESSION_COOKIE_SUFFIX));
 
   if (!hasCookie && !isPublic) {
-    const url = new URL(authContinuationHref("/login", `${pathname}${search}`), req.url);
+    const url = new URL(authContinuationHref("/auth", `${pathname}${search}`), req.url);
     return NextResponse.redirect(url);
   }
 
   // Stamp the pathname+search onto a request header so server layouts
   // can read query params (layouts don't receive `searchParams` in App
   // Router). (auth)/layout.tsx uses this to honor a `callback=` on
-  // /login when the user already has a SaaS session.
+  // /auth when the user already has a SaaS session.
   const requestHeaders = new Headers(req.headers);
   requestHeaders.set("x-pathname-with-search", `${pathname}${search}`);
 

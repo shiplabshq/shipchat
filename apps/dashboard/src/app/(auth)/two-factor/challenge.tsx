@@ -25,7 +25,7 @@ export function TwoFactorChallenge() {
   const [working, setWorking] = useState(false);
   const [error, setError] = useState("");
   const [expired, setExpired] = useState(false);
-  const login = buildAuthPageHref("/login", params);
+  const login = buildAuthPageHref("/auth", params);
 
   async function verify(event: React.FormEvent) {
     event.preventDefault();

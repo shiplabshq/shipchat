@@ -121,7 +121,7 @@ export function BillingUnavailable({ reason }: { reason: BillingUnavailableReaso
     <UnavailablePanel title={content.title} description={content.description}>
       {reason === "billing-sign-in-required" ? (
         <Button asChild>
-          <Link href="/login">{t.billing.unavailable.signInRequired.signIn}</Link>
+          <Link href="/auth">{t.billing.unavailable.signInRequired.signIn}</Link>
         </Button>
       ) : reason !== "billing-forbidden" && (
         <Button variant="secondary" onClick={handleRetry}>

@@ -79,7 +79,7 @@ describe("Desktop connection dialog", () => {
     await submit();
     expect(h.address).toHaveBeenCalledExactlyOnceWith("https://ops.example.test");
     expect(h.code).not.toHaveBeenCalled();
-    expect(navigate).toHaveBeenCalledWith("/login");
+    expect(navigate).toHaveBeenCalledWith("/auth");
   });
   it("keeps an invitation for the recipient to claim after connecting", async () => {
     await type("https://ops.example.test/accept-invite/inv_123");
@@ -109,7 +109,7 @@ describe("Desktop connection dialog", () => {
     expect(document.querySelector('[role="alert"]')?.textContent).toBe("Instance unavailable");
     expect(button(copy.continue).disabled).toBe(false);
     await submit();
-    expect(navigate).toHaveBeenCalledWith("/login");
+    expect(navigate).toHaveBeenCalledWith("/auth");
   });
   it("prevents parallel connections and closing during an uncertain response", async () => {
     let complete!: () => void;
@@ -133,7 +133,7 @@ describe("Desktop connection dialog", () => {
     expect(h.close).not.toHaveBeenCalled();
     expect(navigate).not.toHaveBeenCalled();
     await act(async () => complete());
-    expect(navigate).toHaveBeenCalledWith("/login");
+    expect(navigate).toHaveBeenCalledWith("/auth");
   });
   it("exchanges a code only when that method is explicitly chosen", async () => {
     await act(async () => button(copy.useCode).click());
