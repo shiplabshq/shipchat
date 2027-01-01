@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { useInbox } from "@/components/support/inbox-context";
@@ -1623,27 +1623,30 @@ const WIDGET_TEAM_AVATARS = [
   "/assets/sandbox/lea.webp",
 ] as const;
 
-function WidgetCloseIcon({ size = 17 }: { size?: number }) {
+/** Classic preview chrome close — exact path from TruHuddle widget a5 header (not Hugeicons). */
+function WidgetChromeCloseIcon() {
   return (
-    <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" color="currentColor" aria-hidden="true">
-      <path d="M18.9991 19L5 5.00098" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" />
-      <path d="M19 5L5.00092 18.999" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" />
+    <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7">
+      <path d="m6 6 12 12M6 18 18 6" />
     </svg>
   );
 }
 
-function WidgetChatIcon({ size = 18 }: { size?: number }) {
+/** f.eX / 39011 — chevron used on Send us a message + suggestion rows. */
+function WidgetChevronIcon({ size = 18, className }: { size?: number; className?: string }) {
   return (
-    <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" color="currentColor" aria-hidden="true">
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      color="currentColor"
+      aria-hidden="true"
+      className={className}
+    >
       <path
-        d="M12 21.5C17.2467 21.5 21.5 17.2467 21.5 12C21.5 6.75329 17.2467 2.5 12 2.5C6.75329 2.5 2.5 6.75329 2.5 12C2.5 13.3377 2.66372 14.5604 3.1189 15.6954C3.81756 17.4374 3.68195 18.9241 2.5 20.5C3.86146 21.1644 5.86811 21.1419 7 20.0725C8.45323 20.9748 10.1636 21.5 12 21.5Z"
-        stroke="currentColor"
-        strokeLinecap="square"
-        strokeLinejoin="round"
-        strokeWidth="1.5"
-      />
-      <path
-        d="M12.2 12.0002H12M7.69961 11.9999H7.49961M16.6996 11.9999H16.4996M12.4 12.0002C12.4 12.2212 12.2209 12.4002 12 12.4002C11.7791 12.4002 11.6 12.2212 11.6 12.0002C11.6 11.7793 11.7791 11.6002 12 11.6002C12.2209 11.6002 12.4 11.7793 12.4 12.0002ZM7.89961 11.9999C7.89961 12.2208 7.72052 12.3999 7.49961 12.3999C7.2787 12.3999 7.09961 12.2208 7.09961 11.9999C7.09961 11.7789 7.2787 11.5999 7.49961 11.5999C7.72052 11.5999 7.89961 11.7789 7.89961 11.9999ZM16.8996 11.9999C16.8996 12.2208 16.7205 12.3999 16.4996 12.3999C16.2787 12.3999 16.0996 12.2208 16.0996 11.9999C16.0996 11.7789 16.2787 11.5999 16.4996 11.5999C16.7205 11.5999 16.8996 11.7789 16.8996 11.9999Z"
+        d="M9.00005 6C9.00005 6 15 10.4189 15 12C15 13.5812 9 18 9 18"
         stroke="currentColor"
         strokeLinecap="round"
         strokeLinejoin="round"
@@ -1653,18 +1656,33 @@ function WidgetChatIcon({ size = 18 }: { size?: number }) {
   );
 }
 
-function WidgetChevronIcon({ size = 16 }: { size?: number }) {
+/** f.Bb / 77246 — search. */
+function WidgetSearchIcon({ size = 17 }: { size?: number }) {
   return (
     <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" color="currentColor" aria-hidden="true">
-      <path d="M9.00005 6C9.00005 6 15 10.4189 15 12C15 13.5812 9 18 9 18" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" />
+      <path d="M17 17L21 21" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" />
+      <path
+        d="M19 11C19 6.58172 15.4183 3 11 3C6.58172 3 3 6.58172 3 11C3 15.4183 6.58172 19 11 19C15.4183 19 19 15.4183 19 11Z"
+        stroke="currentColor"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        strokeWidth="1.5"
+      />
     </svg>
   );
 }
 
-function WidgetSuggestionIcon({ size = 16 }: { size?: number }) {
+/** f.pQ — back chevron. */
+function WidgetBackIcon({ size = 20 }: { size?: number }) {
   return (
     <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" color="currentColor" aria-hidden="true">
-      <path d="M9 6.65032C9 6.65032 15.9383 6.10759 16.9154 7.08463C17.8924 8.06167 17.3496 15 17.3496 15M16.5 7.5L6.5 17.5" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" />
+      <path
+        d="M15 6C15 6 9.00001 10.4189 9 12C8.99999 13.5812 15 18 15 18"
+        stroke="currentColor"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        strokeWidth="1.5"
+      />
     </svg>
   );
 }
@@ -1680,6 +1698,7 @@ function WidgetHomeIcon({ size = 17 }: { size?: number }) {
   );
 }
 
+/** Nav Messages uses C.A / 75471 (same paths as previous WidgetMessagesIcon). */
 function WidgetMessagesIcon({ size = 17 }: { size?: number }) {
   return (
     <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" color="currentColor" aria-hidden="true">
@@ -1717,6 +1736,74 @@ function WidgetProfileIcon({ size = 17 }: { size?: number }) {
   );
 }
 
+function WidgetField({
+  label,
+  value,
+  placeholder,
+  type = "text",
+}: {
+  label: string;
+  value: string;
+  placeholder?: string;
+  type?: string;
+}) {
+  const id = useId();
+  return (
+    <div className="space-y-2 flex-1 w-full">
+      <label htmlFor={id} className="text-base text-text-500 block">
+        {label}
+      </label>
+      <input
+        id={id}
+        type={type}
+        value={value}
+        placeholder={placeholder}
+        readOnly
+        autoComplete="off"
+        spellCheck={false}
+        onChange={() => {}}
+        className="w-full px-2 py-3 text-base bg-transparent border-b border-line text-foreground transition-all outline-none focus:border-brand-primary disabled:opacity-50 cursor-default"
+      />
+    </div>
+  );
+}
+
+function WidgetSwitchRow({
+  title,
+  subtitle,
+  value,
+  onChange,
+  disabled = false,
+}: {
+  title: string;
+  subtitle: string;
+  value: boolean;
+  onChange: (next: boolean) => void;
+  disabled?: boolean;
+}) {
+  return (
+    <div className="flex items-center justify-between gap-4 py-2 mt-2">
+      <div className="flex flex-col">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <span className="text-base text-foreground tracking-tight">{title}</span>
+        </div>
+        <span className="text-base text-text-500">{subtitle}</span>
+      </div>
+      <button
+        type="button"
+        role="switch"
+        aria-label={title}
+        aria-checked={value}
+        disabled={disabled}
+        onClick={() => onChange(!value)}
+        className="md-switch"
+      >
+        <span className="md-switch-thumb" />
+      </button>
+    </div>
+  );
+}
+
 function WidgetPreviewOverlay({
   appearance,
   onClose,
@@ -1725,11 +1812,20 @@ function WidgetPreviewOverlay({
   onClose: () => void;
 }) {
   const [tab, setTab] = useState<"Home" | "Messages" | "Profile">("Home");
+  const [messageSounds, setMessageSounds] = useState(true);
+  const [notifications, setNotifications] = useState(true);
   useEscape(onClose);
 
   const starters = appearance.starters.slice(0, 3);
   const placementClass =
     appearance.placement === "left" ? "min-[481px]:left-6" : "min-[481px]:right-6";
+  const onHome = tab === "Home";
+
+  const chromeClose = (
+    <button type="button" aria-label="Close support" onClick={onClose} className="rounded-full p-1">
+      <WidgetChromeCloseIcon />
+    </button>
+  );
 
   return (
     <aside
@@ -1738,153 +1834,182 @@ function WidgetPreviewOverlay({
     >
       <div className="min-h-0 flex-1">
         <div
-          className="support-widget relative flex h-full min-h-0 flex-col bg-surface text-foreground th-widget-native-enter"
+          className="support-widget relative flex h-full min-h-0 flex-col bg-surface text-foreground"
+          data-blog-theme="light"
+          data-branding={appearance.branding ? "shown" : "hidden"}
           data-borderless-cards="true"
-          style={{ "--studio-logo-size": "40px" } as CSSProperties}
         >
-          {tab === "Home" ? (
-            <div
-              className="studio-welcome"
-              data-layout="classic"
-              data-borderless="true"
-              style={
-                {
-                  "--studio-welcome-color": "#152c39",
-                  "--studio-logo-size": "40px",
-                } as CSSProperties
-              }
-            >
-              <div
-                className="studio-welcome-material"
-                aria-hidden="true"
-                style={{ background: "linear-gradient(150deg, #152c39, #395c63)" }}
-              />
-              <div className="studio-welcome-content">
-                <header className="studio-welcome-brand">
-                  <img
-                    src="/assets/sandbox/workspace-logo.svg"
-                    alt={appearance.supportName}
-                    decoding="async"
-                    width={40}
-                    height={40}
-                  />
-                  <span className="studio-team-avatars" role="img" aria-label="Support team">
-                    {WIDGET_TEAM_AVATARS.map((src) => (
-                      <img key={src} src={src} alt="" width={30} height={30} />
-                    ))}
-                  </span>
-                  <span className="studio-header-actions">
-                    <button
-                      type="button"
-                      className="studio-welcome-close"
-                      aria-label="Close support"
-                      onClick={onClose}
-                    >
-                      <WidgetCloseIcon size={17} />
-                    </button>
-                  </span>
-                </header>
-                <div className="studio-welcome-copy" style={{ color: "#fff" }}>
-                  <h1>{appearance.greeting}</h1>
-                  {appearance.headline ? <p>{appearance.headline}</p> : null}
-                </div>
-                <section aria-label="Start a conversation" className="studio-welcome-card">
-                  <button type="button" className="studio-welcome-action studio-welcome-primary">
-                    <WidgetChatIcon size={18} />
-                    <span>Start chatting</span>
-                    <WidgetChevronIcon size={16} />
+          {!onHome ? (
+            <header className="flex shrink-0 items-center justify-between gap-2 px-4 py-3">
+              <div className="flex min-w-0 items-center gap-2">
+                {tab === "Profile" ? (
+                  <button
+                    type="button"
+                    aria-label="Back"
+                    onClick={() => setTab("Home")}
+                    className="rounded-full p-1"
+                  >
+                    <WidgetBackIcon size={20} />
                   </button>
-                  {starters.map((starter) => (
-                    <button
-                      key={starter}
-                      type="button"
-                      className="studio-welcome-action studio-welcome-suggestion"
-                    >
-                      <span>{starter}</span>
-                      <WidgetSuggestionIcon size={16} />
-                    </button>
-                  ))}
-                </section>
+                ) : null}
+                <p className="truncate">{tab}</p>
               </div>
-            </div>
-          ) : (
-            <div className="flex min-h-0 flex-1 flex-col">
-              <header
-                className="studio-tab-header"
-                style={{ background: "linear-gradient(#0006, #0006), linear-gradient(150deg, #152c39, #395c63)" }}
-              >
-                <div className="studio-welcome-brand">
-                  <span className="studio-team-avatars" role="img" aria-label="Support team">
-                    {WIDGET_TEAM_AVATARS.map((src) => (
-                      <img key={src} src={src} alt="" width={30} height={30} />
-                    ))}
-                  </span>
-                  <img
-                    src="/assets/sandbox/workspace-logo.svg"
-                    alt={appearance.supportName}
-                    decoding="async"
-                    width={40}
-                    height={40}
-                  />
-                  <span className="studio-header-actions">
-                    <button
-                      type="button"
-                      className="studio-welcome-close"
-                      aria-label="Close support"
-                      onClick={onClose}
-                    >
-                      <WidgetCloseIcon size={17} />
-                    </button>
-                  </span>
-                </div>
-              </header>
-              <div className="flex flex-1 items-center justify-center p-6 text-center text-sm text-text-500">
-                {tab === "Messages" ? "No conversations yet." : "Profile settings open in the live widget."}
-              </div>
-            </div>
-          )}
-
-          <nav aria-label="Support" className="widget-navigation grid shrink-0 grid-cols-3 bg-surface">
-            {(
-              [
-                { name: "Home" as const, icon: <WidgetHomeIcon size={17} /> },
-                { name: "Messages" as const, icon: <WidgetMessagesIcon size={17} /> },
-                { name: "Profile" as const, icon: <WidgetProfileIcon size={17} /> },
-              ] as const
-            ).map((item) => (
-              <button
-                key={item.name}
-                type="button"
-                aria-current={tab === item.name ? "page" : undefined}
-                onClick={() => setTab(item.name)}
-                className={`flex min-w-0 flex-col items-center gap-0.5 px-1 pb-1.5 pt-2.5 text-xs ${
-                  tab === item.name ? "text-brand-primary" : "text-text-600"
-                }`}
-              >
-                <span className="relative">{item.icon}</span>
-                {item.name}
-              </button>
-            ))}
-          </nav>
-
-          {appearance.branding ? (
-            <footer className="shrink-0 bg-surface px-3 py-1 text-xs text-text-500">
-              <a
-                href="https://truhuddle.com"
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-1.5 rounded-md py-1 outline-none focus-visible:outline-1 focus-visible:outline-current"
-              >
-                <span>Powered by</span>
-                <img
-                  src="/assets/sandbox/truhuddle.avif"
-                  alt=""
-                  className="size-3.5 object-contain"
-                />
-                <span>TruHuddle</span>
-              </a>
-            </footer>
+              <div className="flex shrink-0 items-center gap-3">{chromeClose}</div>
+            </header>
           ) : null}
+
+          <div className="relative min-h-0 flex-1 flex flex-col">
+            <main className="flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto overscroll-none">
+              {onHome ? (
+                <>
+                  <div
+                    className="shrink-0"
+                    style={{
+                      background: "linear-gradient(180deg,var(--ui-brand-primary) 55%,var(--ui-surface) 100%)",
+                    }}
+                  >
+                    <header className="flex shrink-0 items-center justify-between gap-2 px-4 pb-3 pt-6 text-white">
+                      <div className="flex min-w-0 items-center gap-2">
+                        <div className="flex items-center">
+                          <div className="flex -space-x-2">
+                            {WIDGET_TEAM_AVATARS.map((src) => (
+                              <img
+                                key={src}
+                                src={src}
+                                alt="Support agent"
+                                className="size-9 rounded-full object-cover"
+                              />
+                            ))}
+                          </div>
+                        </div>
+                      </div>
+                      <div className="flex shrink-0 items-center gap-3">{chromeClose}</div>
+                    </header>
+                    <div className="px-5 pb-5 pt-9">
+                      <h1 className="space-y-1 break-words text-3xl text-white">
+                        <span className="block">{appearance.greeting}</span>
+                        {appearance.headline ? (
+                          <span className="block">{appearance.headline}</span>
+                        ) : null}
+                      </h1>
+                      <button
+                        type="button"
+                        className="mt-10 flex w-full items-center justify-between gap-3 widget-standard-card rounded-2xl bg-surface p-4 text-start text-foreground"
+                      >
+                        <span>
+                          <span className="block text-base">Send us a message</span>
+                          <span className="block text-sm text-text-500">
+                            We{"\u2019"}ll reply as soon as we can
+                          </span>
+                        </span>
+                        <WidgetChevronIcon size={20} className="shrink-0 text-brand-primary" />
+                      </button>
+                    </div>
+                  </div>
+                  {starters.length ? (
+                    <div className="px-5 pb-5 pt-3">
+                      <div
+                        aria-label="Suggested start messages"
+                        className="widget-standard-card widget-standard-suggestions overflow-hidden rounded-2xl bg-surface"
+                      >
+                        {starters.map((starter) => (
+                          <button
+                            key={starter}
+                            type="button"
+                            className="flex w-full min-w-0 items-center gap-3 px-4 py-3 text-start text-sm hover:bg-subtle disabled:opacity-50"
+                          >
+                            <span className="min-w-0 flex-1 truncate">{starter}</span>
+                            <WidgetChevronIcon size={18} className="shrink-0 text-text-500" />
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  ) : null}
+                </>
+              ) : tab === "Messages" ? (
+                <div className="flex min-h-full flex-col gap-3 px-5 pb-5 pt-4">
+                  <label className="flex items-center gap-2 rounded-full bg-subtle px-4 py-2">
+                    <WidgetSearchIcon size={17} />
+                    <input
+                      type="search"
+                      aria-label="Search messages"
+                      placeholder="Search conversations"
+                      maxLength={100}
+                      className="min-w-0 flex-1 bg-transparent outline-none"
+                    />
+                  </label>
+                  <p className="m-auto py-4 text-center text-sm text-text-500">No conversations yet.</p>
+                </div>
+              ) : (
+                <div className="space-y-3 px-5 pb-5">
+                  <div className="py-2">
+                    <WidgetField label="Name" value="Guest" />
+                  </div>
+                  <div className="py-2">
+                    <WidgetField
+                      label="Email"
+                      value=""
+                      type="email"
+                      placeholder="Add an email when you start a conversation"
+                    />
+                  </div>
+                  <button type="button" className="text-sm text-brand-primary disabled:opacity-50">
+                    Clear session
+                  </button>
+                  <WidgetSwitchRow
+                    title="Message sounds"
+                    subtitle="Play sounds for replies and incoming calls."
+                    value={messageSounds}
+                    onChange={setMessageSounds}
+                  />
+                  <WidgetSwitchRow
+                    title="Notifications"
+                    subtitle="Show an unread badge on the launcher."
+                    value={notifications}
+                    onChange={setNotifications}
+                  />
+                </div>
+              )}
+            </main>
+
+            <nav aria-label="Support" className="widget-navigation grid shrink-0 grid-cols-3 bg-surface">
+              {(
+                [
+                  { name: "Home" as const, icon: <WidgetHomeIcon size={17} /> },
+                  { name: "Messages" as const, icon: <WidgetMessagesIcon size={17} /> },
+                  { name: "Profile" as const, icon: <WidgetProfileIcon size={17} /> },
+                ] as const
+              ).map((item) => (
+                <button
+                  key={item.name}
+                  type="button"
+                  aria-current={tab === item.name ? "page" : undefined}
+                  onClick={() => setTab(item.name)}
+                  className={`flex min-w-0 flex-col items-center gap-0.5 px-1 pb-1.5 pt-2.5 text-xs ${
+                    tab === item.name ? "text-brand-primary" : "text-text-600"
+                  }`}
+                >
+                  <span className="relative">{item.icon}</span>
+                  {item.name}
+                </button>
+              ))}
+            </nav>
+
+            {appearance.branding ? (
+              <footer className="shrink-0 bg-surface px-3 py-1 text-xs text-text-500">
+                <a
+                  href="https://truhuddle.com"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex items-center justify-center gap-1 rounded-full focus-visible:outline focus-visible:outline-1 focus-visible:outline-current"
+                >
+                  <span>Powered by</span>
+                  <img src="/assets/sandbox/truhuddle.avif" alt="" className="size-3.5 object-contain" />
+                  <span>TruHuddle</span>
+                </a>
+              </footer>
+            ) : null}
+          </div>
         </div>
       </div>
     </aside>
