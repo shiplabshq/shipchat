@@ -6,7 +6,7 @@ import { Icon as UiIcon } from "@repo/ui/icons";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { signIn } from "@/lib/auth-client";
+import { signIn, signUp } from "@/lib/auth-client";
 import { needsTwoFactor, passkeysSupported } from "@/lib/account-security";
 import { useToast } from "@/components/toast";
 import { useI18n, interpolate } from "@/components/i18n-provider";
@@ -33,7 +33,11 @@ import {
   preparePkceFlow,
   startDesktopCloudAuth,
 } from "@/lib/cloud-auth";
-import { TruHuddleAuthClient } from "@/components/truhuddle/sandbox/auth-client";
+import {
+  TruHuddleAuthClient,
+  type AuthMode,
+} from "@/components/truhuddle/sandbox/auth-client";
+import { signUpNext } from "../register/signup-next";
 
 
 export default function LoginPage() {
@@ -61,7 +65,13 @@ function LoginPageInner() {
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [firstName, setFirstName] = useState("");
+  const [lastName, setLastName] = useState("");
+  const [authView, setAuthView] = useState<AuthMode>(
+    searchParams.get("mode") === "signup" ? "signup" : "login",
+  );
   const [passwordStep, setPasswordStep] = useState(false);
+  const [signupEmailStep, setSignupEmailStep] = useState(false);
   const [loading, setLoading] = useState(false);
   const [passkeySupported, setPasskeySupported] = useState(false);
 
@@ -111,6 +121,23 @@ function LoginPageInner() {
     e.preventDefault();
     setLoading(true);
     try {
+      if (authView === "signup") {
+        const name = `${firstName} ${lastName}`.trim();
+        const result = await signUp.email({ name, email, password });
+        const next = signUpNext(result, { email, postLoginUrl, authParams: searchParams });
+        if (next.kind === "error") {
+          toast("error", next.message ?? t.auth.errors.createFailed);
+          setLoading(false);
+          return;
+        }
+        if (next.kind === "verify") {
+          router.push(next.href);
+          return;
+        }
+        window.location.href = next.href;
+        return;
+      }
+
       const result = await signIn.email({ email, password });
       if (result.error) {
         // Sign-in is blocked until the email is verified (SaaS requires it).
@@ -125,10 +152,8 @@ function LoginPageInner() {
         setLoading(false);
         return;
       }
-      // Success → navigate. Deliberately DO NOT clear loading: router.push only
-      // *starts* the client transition, and the dashboard takes a moment to
-      // render. Keeping the button in its loading state until this page unmounts
-      // avoids the dead "idle button, no navigation yet" gap.
+      // Success → navigate. Deliberately DO NOT clear loading: full navigation
+      // keeps the button busy until the dashboard replaces this page.
       completeSignIn(result.data);
     } catch (err) {
       observeCaughtError(err, "dashboard/app/(auth)/login/page");
@@ -281,15 +306,88 @@ function LoginPageInner() {
     );
   }
 
-  /* ── Local mode: exact TruHuddle auth markup ── */
-  if (!passwordStep) {
+  /* ── Local mode: login + signup on the same TruHuddle auth page ── */
+  if (!passwordStep && !(authView === "signup" && signupEmailStep)) {
     return (
       <TruHuddleAuthClient
-        onContinue={(nextEmail) => {
+        mode={authView}
+        onModeChange={(next) => {
+          setAuthView(next);
+          setPasswordStep(false);
+          setSignupEmailStep(false);
+          setPassword("");
+          setEmail("");
+        }}
+        onLoginContinue={(nextEmail) => {
           setEmail(nextEmail);
           setPasswordStep(true);
         }}
+        onSignupContinue={({ firstName: first, lastName: last }) => {
+          setFirstName(first);
+          setLastName(last);
+          setSignupEmailStep(true);
+        }}
       />
+    );
+  }
+
+  if (authView === "signup" && signupEmailStep && !passwordStep) {
+    return (
+      <div className="flex min-h-dvh w-full items-center justify-center bg-surface px-6 py-12 sm:px-12">
+        <div className="w-full max-w-sm animate-in fade-in duration-300">
+          <div className="mb-12 mt-2">
+            <h2 className="mb-2 text-2xl tracking-tight text-foreground">Create Account</h2>
+            <div className="text-base text-text-500">
+              {firstName} {lastName}
+              {" · "}
+              <button
+                type="button"
+                className="text-brand-primary outline-none transition-colors"
+                onClick={() => {
+                  setSignupEmailStep(false);
+                  setEmail("");
+                }}
+              >
+                Change name
+              </button>
+            </div>
+          </div>
+          <form
+            className="space-y-6"
+            autoComplete="off"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!email.trim()) return;
+              setPasswordStep(true);
+            }}
+          >
+            <div className="space-y-1.5">
+              <label className="block text-base text-text-500" htmlFor="signup-email">
+                Email ID
+              </label>
+              <input
+                id="signup-email"
+                type="email"
+                autoComplete="email"
+                placeholder="name@company.com"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                required
+                className="w-full border-b border-line bg-transparent px-2 py-3 text-base text-foreground outline-none transition-all duration-300 focus:border-brand-primary"
+              />
+            </div>
+            <div className="pt-4">
+              <ButtonWithLoader
+                type="submit"
+                loading={false}
+                initialText="Continue"
+                loadingText="Continue"
+                className="md-button w-full"
+              />
+            </div>
+          </form>
+        </div>
+      </div>
     );
   }
 
@@ -297,9 +395,12 @@ function LoginPageInner() {
     <div className="flex min-h-dvh w-full items-center justify-center bg-surface px-6 py-12 sm:px-12">
       <div className="w-full max-w-sm animate-in fade-in duration-300">
         <div className="mb-12 mt-2">
-          <h2 className="mb-2 text-2xl tracking-tight text-foreground">TruHuddle Workspace</h2>
+          <h2 className="mb-2 text-2xl tracking-tight text-foreground">
+            {authView === "signup" ? "Create Account" : "TruHuddle Workspace"}
+          </h2>
           <div className="text-base text-text-500">
-            Signing in as <span className="text-foreground">{email}</span>
+            {authView === "signup" ? "Creating " : "Signing in as "}
+            <span className="text-foreground">{email}</span>
             {" · "}
             <button
               type="button"
@@ -307,6 +408,7 @@ function LoginPageInner() {
               onClick={() => {
                 setPasswordStep(false);
                 setPassword("");
+                if (authView === "signup") setSignupEmailStep(true);
               }}
             >
               Change email
@@ -330,33 +432,36 @@ function LoginPageInner() {
             <input
               id="login-password"
               type="password"
-              autoComplete="current-password"
+              autoComplete={authView === "signup" ? "new-password" : "current-password"}
               placeholder={t.auth.login.passwordPlaceholder}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required
+              minLength={authView === "signup" ? 8 : undefined}
               className="w-full border-b border-line bg-transparent px-2 py-3 text-base text-foreground outline-none transition-all duration-300 focus:border-brand-primary"
             />
-            <div className="pt-2 text-sm text-text-500">
-              <Link
-                href={buildAuthPageHref("/forgot-password", searchParams)}
-                className="text-brand-primary outline-none"
-              >
-                {t.auth.login.forgot}
-              </Link>
-            </div>
+            {authView === "login" && (
+              <div className="pt-2 text-sm text-text-500">
+                <Link
+                  href={buildAuthPageHref("/forgot-password", searchParams)}
+                  className="text-brand-primary outline-none"
+                >
+                  {t.auth.login.forgot}
+                </Link>
+              </div>
+            )}
           </div>
           <div className="pt-4">
             <ButtonWithLoader
               type="submit"
               loading={loading}
-              initialText={t.auth.login.submit}
-              loadingText={t.auth.login.submitting}
+              initialText={authView === "signup" ? t.auth.register.submit : t.auth.login.submit}
+              loadingText={authView === "signup" ? t.auth.register.submitting : t.auth.login.submitting}
               className="md-button w-full"
             />
           </div>
         </form>
-        {passkeySupported && (
+        {authView === "login" && passkeySupported && (
           <Button
             type="button"
             variant="secondary"
@@ -368,17 +473,8 @@ function LoginPageInner() {
             {t.auth.security.passkeySignIn}
           </Button>
         )}
-        <OAuthButtons providers={authProviders} callbackURL={postLoginUrl ?? "/"} showDivider />
-        {!selfHosted && (
-          <p className="mt-8 text-center text-sm text-text-500">
-            {t.auth.login.noAccount}{" "}
-            <Link
-              href={buildAuthPageHref("/register", searchParams)}
-              className="text-brand-primary outline-none"
-            >
-              {t.auth.login.createOne}
-            </Link>
-          </p>
+        {authView === "login" && (
+          <OAuthButtons providers={authProviders} callbackURL={postLoginUrl ?? "/"} showDivider />
         )}
         {handleBack && (
           <button type="button" className="mt-6 text-sm text-text-500 outline-none" onClick={handleBack}>
