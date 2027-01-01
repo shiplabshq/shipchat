@@ -34,8 +34,8 @@ import { CloudBillingLink } from "@/components/billing/CloudBillingLink";
 import BillingPage from "../page";
 import { MailPlanDetails } from "@/components/billing/MailPlanDetails";
 import { EmailPlans } from "@/components/billing/EmailPlans";
-import { BillingHome } from "@/components/billing/BillingHome";
 import { ManagedServerPurchase } from "@/components/servers/managed/ManagedServerPurchase";
+import { TruHuddleSandboxClient } from "@/components/truhuddle/sandbox/sandbox-client";
 import ResourcesPage from "../../resources/page";
 
 function findElement<P>(node: ReactNode, type: unknown): ReactElement<P> | undefined {
@@ -245,14 +245,9 @@ it("requires organization activation before reading or returning to another plan
   );
   expect(mocks.get).not.toHaveBeenCalled();
 });
-it("opens the account plan hub and preserves old receipt entry links", async () => {
-  expect(
-    findElement(await BillingPage({ searchParams: Promise.resolve({}) }), BillingHome),
-  ).toBeDefined();
-  const query = { workspaceId: "cws-a", topup: "success", session_id: "receipt" };
-  await expect(BillingPage({ searchParams: Promise.resolve(query) })).rejects.toMatchObject({
-    digest: `NEXT_REDIRECT;replace;/billing/overview?${new URLSearchParams(query)};307;`,
-  });
+it("renders the TruHuddle billing wallet sandbox at /billing", () => {
+  const page = BillingPage();
+  expect(page.type).toBe(TruHuddleSandboxClient);
 });
 it("authorizes direct plan links before mounting the plan", async () => {
   const query = {
