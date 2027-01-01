@@ -426,6 +426,101 @@ function wireIntegrations(root: HTMLElement) {
   });
 }
 
+function flashControl(el: HTMLElement, message: string, ms = 1400) {
+  const prev = el.innerHTML;
+  el.textContent = message;
+  window.setTimeout(() => {
+    el.innerHTML = prev;
+  }, ms);
+}
+
+function wireDeveloper(root: HTMLElement) {
+  const page = root.querySelector<HTMLElement>(".md-page.md-scroll-page");
+  const title = page?.querySelector("h1")?.textContent || "";
+  if (!page || !title.includes("Developer Settings")) return;
+
+  const webhook = page.querySelector<HTMLInputElement>("#developer-webhook-url");
+  const publicKey = page.querySelector<HTMLInputElement>("#developer-public-key");
+  const verifyBtn = page.querySelector<HTMLButtonElement>('[data-developer-action="verify-webhook"]');
+
+  const syncVerify = () => {
+    if (!verifyBtn || !webhook) return;
+    const value = webhook.value.trim();
+    const ok = /^https:\/\/\S+$/i.test(value);
+    verifyBtn.disabled = !ok;
+  };
+
+  if (webhook && webhook.dataset.wired !== "1") {
+    webhook.dataset.wired = "1";
+    webhook.addEventListener("input", syncVerify);
+    webhook.addEventListener("change", syncVerify);
+  }
+  syncVerify();
+
+  page.querySelectorAll<HTMLElement>("[data-developer-action]").forEach((el) => {
+    if (el.dataset.wired === "1") return;
+    el.dataset.wired = "1";
+    el.addEventListener("click", (event) => {
+      const action = el.dataset.developerAction || "";
+      if (el instanceof HTMLAnchorElement || action === "docs" || action === "preview-sandbox") {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+
+      if (action === "verify-webhook") {
+        event.preventDefault();
+        if (!(el instanceof HTMLButtonElement) || el.disabled) return;
+        flashControl(el, "Webhook saved");
+        return;
+      }
+      if (action === "generate-secret") {
+        event.preventDefault();
+        flashControl(el, "Secret generated");
+        return;
+      }
+      if (action === "remove-webhook") {
+        event.preventDefault();
+        if (webhook) webhook.value = "";
+        syncVerify();
+        flashControl(el, "Webhook removed");
+        return;
+      }
+      if (action === "generate-keys") {
+        event.preventDefault();
+        if (publicKey) {
+          const suffix = Math.random().toString(16).slice(2, 10);
+          publicKey.value = `pk_live_northstar_${suffix}`;
+        }
+        flashControl(el, "Keys generated");
+        return;
+      }
+      if (action === "toggle-data-access" || action === "toggle-mcp-changes") {
+        event.preventDefault();
+        if (!(el instanceof HTMLButtonElement) || el.disabled) return;
+        const on = el.getAttribute("aria-checked") === "true";
+        el.setAttribute("aria-checked", on ? "false" : "true");
+        return;
+      }
+      if (action === "copy-code") {
+        event.preventDefault();
+        event.stopPropagation();
+        const pre = page.querySelector("pre, code");
+        const text = pre?.textContent?.trim() || "";
+        const done = () => flashControl(el, "Copied");
+        if (text && navigator.clipboard?.writeText) {
+          void navigator.clipboard.writeText(text).then(done).catch(done);
+        } else {
+          done();
+        }
+        return;
+      }
+      if (action === "docs" || action === "preview-sandbox") {
+        flashControl(el, action === "docs" ? "Docs open here" : "Sandbox opens here");
+      }
+    });
+  });
+}
+
 function wireSettings(root: HTMLElement) {
   const settingsRoot = root.querySelector<HTMLElement>('[data-settings="true"]');
   if (!settingsRoot) return;
@@ -802,6 +897,7 @@ export function TruHuddleSandboxClient({ html }: Props) {
     wireContacts(host, openOverlay, setContacts, setContactDeleteTarget);
     wireSettings(host);
     wireIntegrations(host);
+    wireDeveloper(host);
     setRailHtml(readRailHtml(host));
 
     host.querySelectorAll('[aria-label="Notifications"]').forEach((btn) => {

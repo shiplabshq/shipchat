@@ -19,6 +19,7 @@ const TRUHUDDLE_SHELL_PATHS = new Set([
   "/workspace",
   "/settings",
   "/integrations",
+  "/developer",
 ]);
 
 /** Keep the page usable on phones; navigation opens above it, without taking its width. */
