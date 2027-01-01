@@ -1,8 +1,13 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { signOut } from "@/lib/auth-client";
+import { useInbox } from "@/components/support/inbox-context";
+import {
+  TruHuddleSandboxOverlays,
+  type SandboxOverlay,
+} from "./sandbox-overlays";
 
 const THEME_KEY = "truhuddle-platform-theme";
 const STYLES = [
@@ -112,6 +117,69 @@ function wireLogout(root: HTMLElement) {
   });
 }
 
+function wireMute(root: HTMLElement, muted: boolean, toggleMuted: () => void) {
+  root
+    .querySelectorAll<HTMLButtonElement>('[aria-label="Message and call sounds"]')
+    .forEach((btn) => {
+      btn.setAttribute("aria-pressed", muted ? "false" : "true");
+      btn.setAttribute(
+        "title",
+        muted ? "Unmute message and call sounds" : "Mute message and call sounds",
+      );
+      const label = btn.querySelector("span:last-child");
+      if (label) label.textContent = muted ? "Unmute sounds" : "Mute sounds";
+      if (btn.dataset.wired === "1") return;
+      btn.dataset.wired = "1";
+      btn.addEventListener("click", () => toggleMuted());
+    });
+}
+
+function wireOverlayTriggers(
+  root: HTMLElement,
+  openOverlay: (kind: Exclude<SandboxOverlay, null>) => void,
+) {
+  const bind = (selector: string, kind: Exclude<SandboxOverlay, null>) => {
+    root.querySelectorAll<HTMLButtonElement>(selector).forEach((btn) => {
+      if (btn.dataset.overlayWired === kind) return;
+      btn.dataset.overlayWired = kind;
+      btn.addEventListener("click", (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        openOverlay(kind);
+      });
+    });
+  };
+
+  bind('[aria-label="Find a page or tool"], .workspace-drawer-search', "search");
+  bind('[aria-label="Notifications"]', "notifications");
+  bind('[aria-label="Workspace assistant"], [aria-label="AI Agents"]', "assistant");
+
+  // Overview “AI Assistant” tile is a plain button without a stable aria-label.
+  root.querySelectorAll<HTMLButtonElement>("button").forEach((btn) => {
+    const text = btn.textContent?.replace(/\s+/g, " ").trim() || "";
+    if (!text.startsWith("AI") || !text.includes("Assistant")) return;
+    if (btn.dataset.overlayWired === "assistant") return;
+    btn.dataset.overlayWired = "assistant";
+    btn.addEventListener("click", (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      openOverlay("assistant");
+    });
+  });
+
+  root.querySelectorAll<HTMLButtonElement>("button").forEach((btn) => {
+    const text = btn.textContent?.replace(/\s+/g, " ").trim() || "";
+    if (!text.includes("Open") || !text.includes("Inbox")) return;
+    if (btn.dataset.overlayWired === "inbox") return;
+    btn.dataset.overlayWired = "inbox";
+    btn.addEventListener("click", (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      window.location.assign("/inbox");
+    });
+  });
+}
+
 type Props = {
   html: string;
 };
@@ -119,6 +187,10 @@ type Props = {
 export function TruHuddleSandboxClient({ html }: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
   const router = useRouter();
+  const { muted, toggleMuted, unread } = useInbox();
+  const [overlay, setOverlay] = useState<SandboxOverlay>(null);
+  const openOverlay = useCallback((kind: Exclude<SandboxOverlay, null>) => setOverlay(kind), []);
+  const closeOverlay = useCallback(() => setOverlay(null), []);
 
   useEffect(() => {
     ensureStyles();
@@ -151,6 +223,15 @@ export function TruHuddleSandboxClient({ html }: Props) {
     wireTheme(host);
     wireRailCollapse(host);
     wireLogout(host);
+    wireMute(host, muted, toggleMuted);
+    wireOverlayTriggers(host, openOverlay);
+
+    // Keep notification dots in sync with local unread count.
+    host.querySelectorAll('[aria-label="Notifications"]').forEach((btn) => {
+      const dot = btn.querySelector(".bg-brand-primary, .absolute.top-2.right-2");
+      if (!(dot instanceof HTMLElement)) return;
+      dot.style.display = unread > 0 ? "" : "none";
+    });
 
     const onClick = (event: MouseEvent) => {
       const target = event.target as HTMLElement | null;
@@ -176,14 +257,17 @@ export function TruHuddleSandboxClient({ html }: Props) {
       doc.className = prev.className;
       body.className = prev.bodyClassName;
     };
-  }, [html, router]);
+  }, [html, router, muted, toggleMuted, unread, openOverlay]);
 
   return (
-    <div
-      ref={hostRef}
-      id="truhuddle-sandbox-root"
-      className="h-full min-h-0 bg-canvas"
-      dangerouslySetInnerHTML={{ __html: html }}
-    />
+    <>
+      <div
+        ref={hostRef}
+        id="truhuddle-sandbox-root"
+        className="h-full min-h-0 bg-canvas"
+        dangerouslySetInnerHTML={{ __html: html }}
+      />
+      <TruHuddleSandboxOverlays open={overlay} onClose={closeOverlay} />
+    </>
   );
 }
