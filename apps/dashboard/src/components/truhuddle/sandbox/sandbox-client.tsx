@@ -434,6 +434,31 @@ function flashControl(el: HTMLElement, message: string, ms = 1400) {
   }, ms);
 }
 
+function wireAgents(root: HTMLElement) {
+  const page =
+    root.querySelector<HTMLElement>(".md-agent-directory")?.closest<HTMLElement>(".md-page") ||
+    root.querySelector<HTMLElement>(".md-page");
+  const title = page?.querySelector("h1")?.textContent || "";
+  if (!page || !title.includes("AI Agents")) return;
+
+  page.querySelectorAll<HTMLElement>("[data-agents-action]").forEach((el) => {
+    if (el.dataset.wired === "1") return;
+    el.dataset.wired = "1";
+    el.addEventListener("click", (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      const action = el.dataset.agentsAction || "";
+      if (action === "create-agent") {
+        flashControl(el, "Agent builder opens here");
+        return;
+      }
+      if (action === "knowledge-base") {
+        flashControl(el, "Knowledge Base opens here");
+      }
+    });
+  });
+}
+
 function wireDeveloper(root: HTMLElement) {
   const page = root.querySelector<HTMLElement>(".md-page.md-scroll-page");
   const title = page?.querySelector("h1")?.textContent || "";
@@ -898,6 +923,7 @@ export function TruHuddleSandboxClient({ html }: Props) {
     wireSettings(host);
     wireIntegrations(host);
     wireDeveloper(host);
+    wireAgents(host);
     setRailHtml(readRailHtml(host));
 
     host.querySelectorAll('[aria-label="Notifications"]').forEach((btn) => {
