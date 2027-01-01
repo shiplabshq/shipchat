@@ -7,6 +7,7 @@ export { TRUHUDDLE_SETTINGS_HTML } from "./settings-markup";
 export { TRUHUDDLE_INTEGRATIONS_HTML } from "./integrations-markup";
 export { TRUHUDDLE_DEVELOPER_HTML } from "./developer-markup";
 export { TRUHUDDLE_AGENTS_HTML } from "./agents-markup";
+export { TRUHUDDLE_CALL_SYSTEM_HTML } from "./call-system-markup";
 export { TRUHUDDLE_AUTH_HTML } from "./auth-markup";
 export { TRUHUDDLE_SIGNUP_HTML } from "./signup-markup";
 export { TruHuddleAuthClient } from "./auth-client";

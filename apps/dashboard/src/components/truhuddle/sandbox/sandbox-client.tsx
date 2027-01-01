@@ -459,6 +459,38 @@ function wireAgents(root: HTMLElement) {
   });
 }
 
+function wireCallSystem(root: HTMLElement) {
+  const page = root.querySelector<HTMLElement>(".md-page.md-scroll-page");
+  const title = page?.querySelector("h1")?.textContent || "";
+  if (!page || !title.includes("Call system")) return;
+
+  const form = page.querySelector<HTMLFormElement>("[data-call-system-form]");
+  if (form && form.dataset.wired !== "1") {
+    form.dataset.wired = "1";
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      const save = form.querySelector<HTMLElement>('[data-call-system-action="save"]');
+      if (save) flashControl(save, "Call settings saved");
+    });
+  }
+
+  page.querySelectorAll<HTMLElement>("[data-call-system-action]").forEach((el) => {
+    if (el.dataset.wired === "1") return;
+    el.dataset.wired = "1";
+    el.addEventListener("click", (event) => {
+      const action = el.dataset.callSystemAction || "";
+      if (action === "preview") {
+        event.preventDefault();
+        event.stopPropagation();
+        const welcome =
+          page.querySelector<HTMLTextAreaElement>("#call-welcome-message")?.value.trim() ||
+          "Greeting preview";
+        flashControl(el, welcome.slice(0, 42) + (welcome.length > 42 ? "…" : ""), 2200);
+      }
+    });
+  });
+}
+
 function wireDeveloper(root: HTMLElement) {
   const page = root.querySelector<HTMLElement>(".md-page.md-scroll-page");
   const title = page?.querySelector("h1")?.textContent || "";
@@ -924,6 +956,7 @@ export function TruHuddleSandboxClient({ html }: Props) {
     wireIntegrations(host);
     wireDeveloper(host);
     wireAgents(host);
+    wireCallSystem(host);
     setRailHtml(readRailHtml(host));
 
     host.querySelectorAll('[aria-label="Notifications"]').forEach((btn) => {
