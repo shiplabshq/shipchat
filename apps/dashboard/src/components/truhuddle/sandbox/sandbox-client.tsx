@@ -146,7 +146,7 @@ export function TruHuddleSandboxClient({ html }: Props) {
     <div
       ref={hostRef}
       id="truhuddle-sandbox-root"
-      className="h-full min-h-dvh bg-canvas"
+      className="h-full min-h-0 bg-canvas"
       dangerouslySetInnerHTML={{ __html: html }}
     />
   );

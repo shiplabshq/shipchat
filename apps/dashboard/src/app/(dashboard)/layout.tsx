@@ -14,6 +14,7 @@ import { DashboardProviders } from "./providers";
 import { serverApi, ServerApiError } from "@/lib/server/api";
 import { InstanceRecovery } from "@/components/instance/InstanceRecovery";
 import type { InstanceStatus } from "@/lib/api/instance";
+import { TruHuddleStyles } from "@/components/truhuddle/styles";
 
 const NO_API_GITHUB = {
   state: {
@@ -195,7 +196,8 @@ export default async function DashboardLayout({ children }: { children: React.Re
       hostDomain={deploymentInfo.hostDomain}
       initialGithubData={NO_API ? NO_API_GITHUB : undefined}
     >
-      <div className="flex flex-col h-dvh">
+      {NO_API ? <TruHuddleStyles /> : null}
+      <div className={NO_API ? "h-dvh overflow-hidden bg-canvas" : "flex flex-col h-dvh"}>
         <InboxProvider initial={getLocalConversations()}><DashboardShell>{children}</DashboardShell></InboxProvider>
       </div>
     </DashboardProviders>

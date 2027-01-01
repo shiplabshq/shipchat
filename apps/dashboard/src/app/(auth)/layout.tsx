@@ -13,6 +13,7 @@ import {
 import { AuthProviders } from "./providers";
 import { serverApi } from "@/lib/server/api";
 import type { InstanceStatus } from "@/lib/api/instance";
+import { TruHuddleStyles } from "@/components/truhuddle/styles";
 
 /**
  * Auth layout - minimal shell, no sidebar. Sends already-authenticated
@@ -119,12 +120,8 @@ export default async function AuthLayout({
       authProviders={remoteInstance ? [] : deploymentInfo.authProviders ?? []}
       remoteInstance={remoteInstance}
     >
-      {/* TruHuddle auth CSS tokens/utilities — same sheets as the JS dump. */}
-      <link rel="stylesheet" href="/styles/truhuddle/ui-guidelines.css" />
-      <link rel="stylesheet" href="/styles/truhuddle/base.css" />
-      <link rel="stylesheet" href="/styles/truhuddle/shell.css" />
-      <link rel="stylesheet" href="/styles/truhuddle/workspace.css" />
-      <link rel="stylesheet" href="/styles/truhuddle/fonts-shell.css" />
+      {/* Duplicate-safe with root NO_API links — keeps auth styled if that gate flips. */}
+      <TruHuddleStyles />
       <div className="th-page">{children}</div>
     </AuthProviders>
   );

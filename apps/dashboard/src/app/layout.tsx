@@ -18,6 +18,11 @@ import { DesktopChrome } from "@/components/desktop-chrome";
 import { DesktopInstanceLinks } from "@/components/instance/DesktopInstanceLinks";
 import { parseThemeCookie, THEME_COOKIE, THEME_HEADER } from "@/lib/theme-cookie";
 import {
+  TruHuddleBootScript,
+  TruHuddleStyles,
+  readTruHuddleTheme,
+} from "@/components/truhuddle/styles";
+import {
   baseDictionary,
   defaultLocale,
   isRtl,
@@ -112,8 +117,17 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     deploymentInfo?.deployMode !== "desktop" &&
     !(deploymentInfo?.selfHosted ?? runtimeTarget.selfHosted);
 
-  const [locale, initialTheme] = await Promise.all([resolveRequestLocale(), resolveRequestTheme()]);
+  const [locale, initialTheme, truHuddleTheme] = await Promise.all([
+    resolveRequestLocale(),
+    resolveRequestTheme(),
+    NO_API ? readTruHuddleTheme() : Promise.resolve<"light" | "dark">("light"),
+  ]);
   const initialMode = initialTheme?.resolved ?? "light";
+  const platformTheme = NO_API
+    ? truHuddleTheme
+    : initialMode === "dark"
+      ? "dark"
+      : "light";
   const dir = isRtl(locale) ? "rtl" : "ltr";
   // Resolved here (not in the dashboard layout) because the brand also appears
   // on screens that render outside the dashboard providers: /login, /authorize,
@@ -128,11 +142,25 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       lang={locale}
       dir={dir}
       data-theme={initialMode}
-      style={{ backgroundColor: APPEARANCE_DEFAULTS[initialMode]["--th-bg-page"] }}
+      {...(NO_API
+        ? {
+            "data-design-system": "truhuddle",
+            "data-platform-dark-enabled": "true",
+            "data-platform-theme": platformTheme,
+            className: "h-full bg-canvas font-sans",
+          }
+        : {})}
+      style={
+        NO_API
+          ? { colorScheme: platformTheme }
+          : { backgroundColor: APPEARANCE_DEFAULTS[initialMode]["--th-bg-page"] }
+      }
       suppressHydrationWarning
     >
       <head>
+        {NO_API ? <TruHuddleStyles /> : null}
         <ThemeScript initialTheme={initialTheme} />
+        {NO_API ? <TruHuddleBootScript theme={platformTheme} /> : null}
         {/* Fail closed until the serving API positively identifies Cloud SaaS.
             Cloud-connected self-hosted and Desktop instances remain disabled. */}
         <script
