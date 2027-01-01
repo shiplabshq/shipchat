@@ -22,7 +22,7 @@ const SEARCH_ITEMS = [
   { id: "agents", href: "/agents", label: "AI agents", hint: "Guidelines and assistants" },
   { id: "call-system", href: "/call-system", label: "Call system", hint: "Voice and keypad" },
   { id: "cloud", href: "/cloud", label: "Cloud files", hint: "Photos and storage" },
-  { id: "billing", href: "/billing", label: "Billing", hint: "Plan and invoices" },
+  { id: "billing", href: "/billing", label: "Billing & credits", hint: "Wallet and usage rates" },
   { id: "support", href: "/support", label: "Request features", hint: "Share product ideas" },
 ] as const;
 
@@ -90,6 +90,10 @@ export type SandboxOverlay =
   | "contact-add"
   | "contact-delete"
   | "widget-preview"
+  | "cloud-clear"
+  | "billing-fund"
+  | "billing-usage"
+  | "billing-plan"
   | null;
 
 export type SandboxContact = {
@@ -186,6 +190,14 @@ export function TruHuddleSandboxOverlays({
       />
     ) : open === "widget-preview" ? (
       <WidgetPreviewOverlay appearance={widgetPreview || DEFAULT_WIDGET_PREVIEW} onClose={onClose} />
+    ) : open === "cloud-clear" ? (
+      <CloudClearOverlay onClose={onClose} />
+    ) : open === "billing-fund" ? (
+      <BillingFundOverlay onClose={onClose} />
+    ) : open === "billing-usage" ? (
+      <BillingUsageOverlay onClose={onClose} />
+    ) : open === "billing-plan" ? (
+      <BillingPlanOverlay onClose={onClose} />
     ) : (
       <NavigationDrawer
         railHtml={railHtml}
@@ -1248,6 +1260,145 @@ function ContactDeleteOverlay({
           </button>
           <button type="button" className="md-button" data-variant="primary" onClick={onConfirm}>
             <span className="relative z-10">Delete</span>
+          </button>
+        </div>
+      </div>
+    </PopupShell>
+  );
+}
+
+function CloudClearOverlay({ onClose }: { onClose: () => void }) {
+  useEscape(onClose);
+  return (
+    <PopupShell title="Remove unused files?" onClose={onClose} maxWidth="max-w-sm">
+      <div className="flex flex-col gap-5 px-5 pb-5">
+        <p className="text-base text-text-500">
+          This removes up to 20 unused files. Linked contact photos, settings images and conversation
+          attachments remain protected. Repeat if more unused files remain.
+        </p>
+        <p className="text-sm text-text-400">Sandbox preview. Files are not deleted.</p>
+        <div className="flex items-center justify-end gap-2">
+          <button type="button" className="md-button" data-variant="tonal" onClick={onClose}>
+            <span className="relative z-10">Cancel</span>
+          </button>
+          <button type="button" className="md-button" data-variant="primary" onClick={onClose}>
+            <span className="relative z-10">Continue</span>
+          </button>
+        </div>
+      </div>
+    </PopupShell>
+  );
+}
+
+const BILLING_TOPUP_AMOUNTS = [5, 10, 25, 50, 100, 250];
+
+function BillingFundOverlay({ onClose }: { onClose: () => void }) {
+  const [amount, setAmount] = useState(25);
+  useEscape(onClose);
+  return (
+    <PopupShell title="Fund wallet" onClose={onClose} maxWidth="max-w-md">
+      <div className="flex flex-col gap-5 px-5 pb-5">
+        <p className="text-base text-text-500">
+          Top-up amount (USD) · $5 minimum. Your wallet updates once TruHuddle confirms the payment.
+        </p>
+        <div className="flex flex-wrap gap-2">
+          {BILLING_TOPUP_AMOUNTS.map((value) => (
+            <button
+              key={value}
+              type="button"
+              className="md-button"
+              data-variant={amount === value ? "primary" : "outline"}
+              onClick={() => setAmount(value)}
+            >
+              <span className="relative z-10 money-amount">${value}</span>
+            </button>
+          ))}
+        </div>
+        <p className="text-sm text-text-400">Sandbox preview. No payments are collected.</p>
+        <div className="flex items-center justify-end gap-2">
+          <button type="button" className="md-button" data-variant="tonal" onClick={onClose}>
+            <span className="relative z-10">Close top-up</span>
+          </button>
+          <button type="button" className="md-button" data-variant="primary" onClick={onClose}>
+            <span className="relative z-10">Confirm purchase</span>
+          </button>
+        </div>
+      </div>
+    </PopupShell>
+  );
+}
+
+function BillingUsageOverlay({ onClose }: { onClose: () => void }) {
+  useEscape(onClose);
+  const rows = [
+    { label: "AI usage billed by tokens", value: "From wallet credits" },
+    { label: "Connected calls", value: "Per participant minute" },
+    { label: "Extra seats", value: "$9.99 / month each" },
+    { label: "Monthly usage minimum", value: "$1.00" },
+  ];
+  return (
+    <PopupShell title="Usage rates" onClose={onClose} maxWidth="max-w-md">
+      <div className="flex flex-col gap-5 px-5 pb-5">
+        <p className="text-base text-text-500">
+          Review usage rates, add credits or buy extra capacity. AI credits are billed in USD.
+        </p>
+        <ul className="divide-y divide-line-soft rounded-2xl bg-subtle px-4">
+          {rows.map((row) => (
+            <li key={row.label} className="flex items-start justify-between gap-3 py-3">
+              <span className="min-w-0 flex-1 text-text-500">{row.label}</span>
+              <span className="shrink-0 text-end text-foreground">{row.value}</span>
+            </li>
+          ))}
+        </ul>
+        <div className="flex items-center justify-end">
+          <button type="button" className="md-button" data-variant="primary" onClick={onClose}>
+            <span className="relative z-10">Done</span>
+          </button>
+        </div>
+      </div>
+    </PopupShell>
+  );
+}
+
+function BillingPlanOverlay({ onClose }: { onClose: () => void }) {
+  useEscape(onClose);
+  const plans = [
+    {
+      name: "Startup",
+      price: "$29 / month",
+      detail: "3 seats · 5,000 conversations · 1 GB storage",
+    },
+    {
+      name: "Enterprise",
+      price: "Custom",
+      detail: "5 seats · Unlimited conversations · 50 GB storage",
+    },
+  ];
+  return (
+    <PopupShell title="Workspace plans" onClose={onClose} maxWidth="max-w-md">
+      <div className="flex flex-col gap-5 px-5 pb-5">
+        <p className="text-base text-text-500">
+          An active paid plan enables its workspace tools and included seats. AI usage is paid from
+          workspace credits.
+        </p>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          {plans.map((plan) => (
+            <div key={plan.name} className="rounded-2xl bg-subtle p-4">
+              <p className="text-base text-foreground">{plan.name}</p>
+              <p className="mt-2 text-xl text-foreground">
+                <span className="money-amount">{plan.price}</span>
+              </p>
+              <p className="mt-2 text-sm text-text-500">{plan.detail}</p>
+            </div>
+          ))}
+        </div>
+        <p className="text-sm text-text-400">Sandbox preview. No payments are collected.</p>
+        <div className="flex items-center justify-end gap-2">
+          <button type="button" className="md-button" data-variant="tonal" onClick={onClose}>
+            <span className="relative z-10">Back to wallet</span>
+          </button>
+          <button type="button" className="md-button" data-variant="primary" onClick={onClose}>
+            <span className="relative z-10">Compare paid plans</span>
           </button>
         </div>
       </div>
