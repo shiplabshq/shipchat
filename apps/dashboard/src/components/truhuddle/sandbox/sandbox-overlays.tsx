@@ -79,16 +79,40 @@ export type SandboxOverlay =
   | "account"
   | "workspace"
   | "navigation"
+  | "contact-search"
+  | "contact-add"
+  | "contact-delete"
   | null;
+
+export type SandboxContact = {
+  name: string;
+  email: string;
+  avatar: string;
+};
 
 type Props = {
   open: SandboxOverlay;
   onClose: () => void;
   railHtml?: string;
   onOpenOverlay?: (kind: Exclude<SandboxOverlay, null | "navigation">) => void;
+  contacts?: SandboxContact[];
+  contactDeleteTarget?: SandboxContact | null;
+  onContactSelect?: (email: string) => void;
+  onContactAdd?: (contact: { name: string; email: string }) => void;
+  onContactDeleteConfirm?: () => void;
 };
 
-export function TruHuddleSandboxOverlays({ open, onClose, railHtml = "", onOpenOverlay }: Props) {
+export function TruHuddleSandboxOverlays({
+  open,
+  onClose,
+  railHtml = "",
+  onOpenOverlay,
+  contacts = [],
+  contactDeleteTarget = null,
+  onContactSelect,
+  onContactAdd,
+  onContactDeleteConfirm,
+}: Props) {
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
   if (!mounted || !open) return null;
@@ -106,6 +130,32 @@ export function TruHuddleSandboxOverlays({ open, onClose, railHtml = "", onOpenO
       <AccountOverlay onClose={onClose} />
     ) : open === "workspace" ? (
       <WorkspaceOverlay onClose={onClose} />
+    ) : open === "contact-search" ? (
+      <ContactSearchOverlay
+        contacts={contacts}
+        onClose={onClose}
+        onSelect={(email) => {
+          onContactSelect?.(email);
+          onClose();
+        }}
+      />
+    ) : open === "contact-add" ? (
+      <ContactAddOverlay
+        onClose={onClose}
+        onAdd={(contact) => {
+          onContactAdd?.(contact);
+          onClose();
+        }}
+      />
+    ) : open === "contact-delete" ? (
+      <ContactDeleteOverlay
+        target={contactDeleteTarget}
+        onClose={onClose}
+        onConfirm={() => {
+          onContactDeleteConfirm?.();
+          onClose();
+        }}
+      />
     ) : (
       <NavigationDrawer
         railHtml={railHtml}
@@ -476,6 +526,189 @@ function WorkspaceOverlay({ onClose }: { onClose: () => void }) {
             <span className="text-sm text-text-500">Current</span>
           </button>
         ))}
+      </div>
+    </PopupShell>
+  );
+}
+
+function ContactSearchOverlay({
+  contacts,
+  onClose,
+  onSelect,
+}: {
+  contacts: SandboxContact[];
+  onClose: () => void;
+  onSelect: (email: string) => void;
+}) {
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [query, setQuery] = useState("");
+  const label = "Search contacts";
+  useEscape(onClose);
+  useEffect(() => {
+    inputRef.current?.focus();
+  }, []);
+
+  const found = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return contacts;
+    return contacts.filter(
+      (contact) =>
+        contact.name.toLowerCase().includes(q) || contact.email.toLowerCase().includes(q),
+    );
+  }, [contacts, query]);
+
+  return (
+    <div className="md-search-overlay fixed inset-0 z-[150] flex items-start justify-center px-4 pt-[12dvh] pb-4">
+      <button type="button" tabIndex={-1} aria-label="Close search" onClick={onClose} className="absolute inset-0 bg-black/35" />
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={label}
+        className="md-search-panel relative flex max-h-[72dvh] w-full min-w-0 max-w-2xl flex-col overflow-hidden rounded-[28px] bg-surface-container-high text-foreground"
+        style={{ fontFamily: "var(--theme-body, var(--font-league-spartan))" }}
+      >
+        <div className="flex shrink-0 items-center gap-3 p-4 sm:p-5">
+          <div className="md-command-input focus-within:ring-line flex min-w-0 flex-1 items-center gap-3 focus-within:ring-1">
+            <SearchIcon />
+            <input
+              ref={inputRef}
+              dir="auto"
+              type="search"
+              aria-label={label}
+              value={query}
+              maxLength={100}
+              onChange={(event) => setQuery(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" && found[0]) {
+                  event.preventDefault();
+                  onSelect(found[0].email);
+                }
+              }}
+              placeholder={label}
+              className="min-w-0 flex-1 bg-transparent outline-none"
+            />
+          </div>
+          <button type="button" aria-label="Close search" onClick={onClose} className="md-icon-button md-state">
+            <CloseIcon />
+          </button>
+        </div>
+        <div className="md-search-results md-lined-list min-h-0 space-y-1 overflow-y-auto overscroll-contain p-3">
+          {found.map((contact) => (
+            <button
+              key={contact.email}
+              type="button"
+              className="flex w-full min-w-0 items-center gap-3 rounded-xl px-3 py-3 text-left hover:bg-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"
+              onClick={() => onSelect(contact.email)}
+            >
+              <img
+                alt=""
+                src={contact.avatar}
+                className="size-8 shrink-0 rounded-full object-cover workspace-avatar bg-subtle"
+              />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-base text-foreground">{contact.name}</span>
+                <span className="mt-0.5 block truncate text-sm text-text-500">{contact.email}</span>
+              </span>
+              <ChevronIcon />
+            </button>
+          ))}
+          {found.length === 0 && (
+            <p className="py-10 text-center text-sm text-text-400">No matching contacts.</p>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function ContactAddOverlay({
+  onClose,
+  onAdd,
+}: {
+  onClose: () => void;
+  onAdd: (contact: { name: string; email: string }) => void;
+}) {
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const nameRef = useRef<HTMLInputElement>(null);
+  useEscape(onClose);
+  useEffect(() => {
+    nameRef.current?.focus();
+  }, []);
+
+  const canSubmit = name.trim().length > 0 && email.trim().includes("@");
+
+  return (
+    <PopupShell title="Add contact" onClose={onClose} maxWidth="max-w-md">
+      <form
+        className="flex flex-col gap-4 px-5 pb-5"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (!canSubmit) return;
+          onAdd({ name: name.trim(), email: email.trim().toLowerCase() });
+        }}
+      >
+        <label className="flex flex-col gap-1.5">
+          <span className="text-sm text-text-500">Name</span>
+          <input
+            ref={nameRef}
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+            className="md-command-input w-full rounded-xl bg-subtle px-3 py-2.5 text-base text-foreground outline-none focus:ring-1 focus:ring-line"
+            placeholder="Full name"
+            autoComplete="name"
+          />
+        </label>
+        <label className="flex flex-col gap-1.5">
+          <span className="text-sm text-text-500">Email</span>
+          <input
+            type="email"
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+            className="md-command-input w-full rounded-xl bg-subtle px-3 py-2.5 text-base text-foreground outline-none focus:ring-1 focus:ring-line"
+            placeholder="name@example.com"
+            autoComplete="email"
+          />
+        </label>
+        <div className="flex items-center justify-end gap-2 pt-1">
+          <button type="button" className="md-button" data-variant="tonal" onClick={onClose}>
+            <span className="relative z-10">Cancel</span>
+          </button>
+          <button type="submit" className="md-button" data-variant="primary" disabled={!canSubmit}>
+            <span className="relative z-10">Add contact</span>
+          </button>
+        </div>
+      </form>
+    </PopupShell>
+  );
+}
+
+function ContactDeleteOverlay({
+  target,
+  onClose,
+  onConfirm,
+}: {
+  target: SandboxContact | null;
+  onClose: () => void;
+  onConfirm: () => void;
+}) {
+  useEscape(onClose);
+  const name = target?.name || "this contact";
+
+  return (
+    <PopupShell title="Delete contact" onClose={onClose} maxWidth="max-w-sm">
+      <div className="flex flex-col gap-5 px-5 pb-5">
+        <p className="text-base text-text-500">
+          Remove <span className="text-foreground">{name}</span> from this workspace? Conversations stay in inbox.
+        </p>
+        <div className="flex items-center justify-end gap-2">
+          <button type="button" className="md-button" data-variant="tonal" onClick={onClose}>
+            <span className="relative z-10">Cancel</span>
+          </button>
+          <button type="button" className="md-button" data-variant="primary" onClick={onConfirm}>
+            <span className="relative z-10">Delete</span>
+          </button>
+        </div>
       </div>
     </PopupShell>
   );

@@ -6,6 +6,7 @@ import { signOut } from "@/lib/auth-client";
 import { useInbox } from "@/components/support/inbox-context";
 import {
   TruHuddleSandboxOverlays,
+  type SandboxContact,
   type SandboxOverlay,
 } from "./sandbox-overlays";
 
@@ -267,6 +268,120 @@ function wireInboxConversations(root: HTMLElement) {
   });
 }
 
+const DELETE_ICON = `<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" color="currentColor" data-icon-style="stroke-rounded"><path d="M18.8516 16.3743L19.5 6H4.5L5.14839 16.3743C5.315 19.0401 5.39831 20.373 6.26426 21.1865C7.13021 22 8.46571 22 11.1367 22H12.8633C15.5343 22 16.8698 22 17.7357 21.1865C18.6017 20.373 18.685 19.0401 18.8516 16.3743Z" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"></path><path d="M16 6H21M16 6L15.3778 4.34082C15.0007 3.33524 14.8122 2.83245 14.4402 2.50292C14.3213 2.39765 14.1904 2.3069 14.0501 2.2326C13.6109 2 13.074 2 12 2C10.926 2 10.3891 2 9.9499 2.2326C9.8096 2.3069 9.67865 2.39765 9.55982 2.50292C9.18783 2.83245 8.99928 3.33524 8.62219 4.34082L8 6M16 6H8M3 6H8" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"></path></svg>`;
+
+function readContactsFromDom(root: HTMLElement): SandboxContact[] {
+  const rows = root.querySelectorAll<HTMLElement>(".md-contacts-panel .md-lined-list > [data-active]");
+  const contacts: SandboxContact[] = [];
+  rows.forEach((row) => {
+    const name =
+      row.querySelector(".text-base")?.textContent?.trim() ||
+      row.querySelector("span.block")?.textContent?.trim() ||
+      "";
+    const email =
+      row.querySelector<HTMLElement>(".text-text-500")?.getAttribute("title") ||
+      row.querySelector(".text-text-500")?.textContent?.trim() ||
+      "";
+    const avatar =
+      row.querySelector<HTMLImageElement>("img.workspace-avatar, img.rounded-full")?.getAttribute("src") ||
+      `/api/avatar?name=${encodeURIComponent(name)}`;
+    if (!name && !email) return;
+    contacts.push({ name, email, avatar });
+  });
+  return contacts;
+}
+
+function updateContactsPagination(root: HTMLElement) {
+  const label = root.querySelector<HTMLElement>(".md-contacts-panel .md-pagination > span");
+  if (!label) return;
+  const count = root.querySelectorAll(".md-contacts-panel .md-lined-list > [data-active]").length;
+  label.textContent = count === 0 ? "No contacts" : "Page 1 of 1";
+}
+
+function contactRowHtml(contact: { name: string; email: string; avatar: string }) {
+  return `<div data-active="false" class="flex items-center justify-between gap-2 py-2 px-2.5 rounded-xl hover:bg-subtle"><button type="button" class="flex items-center gap-2.5 min-w-0 flex-1 text-left"><span class="relative size-8 shrink-0 inline-flex"><img class="size-full object-cover rounded-full workspace-avatar bg-subtle" alt="" loading="lazy" src="${escapeHtml(contact.avatar)}"></span><span class="min-w-0 flex-1"><span class="block text-base truncate">${escapeHtml(contact.name)}</span><span title="${escapeHtml(contact.email)}" class="block w-[28ch] max-w-full text-sm text-text-500 truncate">${escapeHtml(contact.email)}</span></span></button><button type="button" aria-label="Delete contact" class="p-2 text-text-400">${DELETE_ICON}</button></div>`;
+}
+
+function wireContacts(
+  root: HTMLElement,
+  openOverlay: (kind: Exclude<SandboxOverlay, null>) => void,
+  setContacts: (contacts: SandboxContact[]) => void,
+  setDeleteTarget: (contact: SandboxContact | null) => void,
+) {
+  const panel = root.querySelector<HTMLElement>(".md-contacts-panel");
+  if (!panel) return;
+
+  const sync = () => setContacts(readContactsFromDom(root));
+  sync();
+
+  const searchBtn = panel.querySelector<HTMLButtonElement>('[aria-label="Search contacts"]');
+  if (searchBtn && searchBtn.dataset.wired !== "1") {
+    searchBtn.dataset.wired = "1";
+    searchBtn.addEventListener("click", (event) => {
+      event.preventDefault();
+      sync();
+      openOverlay("contact-search");
+    });
+  }
+
+  panel.querySelectorAll<HTMLButtonElement>("button.md-button").forEach((btn) => {
+    const text = btn.textContent?.replace(/\s+/g, " ").trim() || "";
+    if (!text.includes("Add contact")) return;
+    if (btn.dataset.wired === "1") return;
+    btn.dataset.wired = "1";
+    btn.addEventListener("click", (event) => {
+      event.preventDefault();
+      openOverlay("contact-add");
+    });
+  });
+
+  const wireRows = () => {
+    panel.querySelectorAll<HTMLElement>(".md-lined-list > [data-active]").forEach((row) => {
+      const buttons = Array.from(row.querySelectorAll<HTMLButtonElement>("button[type='button']"));
+      const deleteBtn = buttons.find((btn) => btn.getAttribute("aria-label") === "Delete contact");
+      const selectBtn = buttons.find((btn) => btn !== deleteBtn);
+
+      if (selectBtn && selectBtn.dataset.wired !== "contact-row") {
+        selectBtn.dataset.wired = "contact-row";
+        selectBtn.addEventListener("click", () => {
+          panel.querySelectorAll<HTMLElement>(".md-lined-list > [data-active]").forEach((item) => {
+            item.setAttribute("data-active", "false");
+            item.classList.remove("bg-subtle");
+          });
+          row.setAttribute("data-active", "true");
+          row.classList.add("bg-subtle");
+        });
+      }
+
+      if (deleteBtn && deleteBtn.dataset.wired !== "contact-delete") {
+        deleteBtn.dataset.wired = "contact-delete";
+        deleteBtn.addEventListener("click", (event) => {
+          event.preventDefault();
+          event.stopPropagation();
+          const name =
+            row.querySelector(".text-base")?.textContent?.trim() ||
+            row.querySelector("span.block")?.textContent?.trim() ||
+            "";
+          const email =
+            row.querySelector<HTMLElement>(".text-text-500")?.getAttribute("title") ||
+            row.querySelector(".text-text-500")?.textContent?.trim() ||
+            "";
+          const avatar =
+            row.querySelector<HTMLImageElement>("img")?.getAttribute("src") ||
+            `/api/avatar?name=${encodeURIComponent(name)}`;
+          row.dataset.deletePending = "1";
+          setDeleteTarget({ name, email, avatar });
+          openOverlay("contact-delete");
+        });
+      }
+    });
+  };
+
+  wireRows();
+  (root as HTMLElement & { __wireContactRows?: () => void }).__wireContactRows = wireRows;
+  (root as HTMLElement & { __syncContacts?: () => void }).__syncContacts = sync;
+}
+
 function wireOverlayTriggers(
   root: HTMLElement,
   openOverlay: (kind: Exclude<SandboxOverlay, null>) => void,
@@ -341,6 +456,8 @@ export function TruHuddleSandboxClient({ html }: Props) {
   const { muted, toggleMuted, unread } = useInbox();
   const [overlay, setOverlay] = useState<SandboxOverlay>(null);
   const [railHtml, setRailHtml] = useState("");
+  const [contacts, setContacts] = useState<SandboxContact[]>([]);
+  const [contactDeleteTarget, setContactDeleteTarget] = useState<SandboxContact | null>(null);
   const dumpHtml = useMemo(() => wrapDumpViewport(html), [html]);
 
   const openOverlay = useCallback((kind: Exclude<SandboxOverlay, null>) => {
@@ -349,9 +466,67 @@ export function TruHuddleSandboxClient({ html }: Props) {
     }
     setOverlay(kind);
   }, []);
-  const closeOverlay = useCallback(() => setOverlay(null), []);
+  const closeOverlay = useCallback(() => {
+    setOverlay(null);
+    setContactDeleteTarget(null);
+    const host = hostRef.current;
+    host
+      ?.querySelectorAll<HTMLElement>(".md-contacts-panel .md-lined-list > [data-delete-pending='1']")
+      .forEach((row) => {
+        delete row.dataset.deletePending;
+      });
+  }, []);
   const openNestedOverlay = useCallback((kind: Exclude<SandboxOverlay, null | "navigation">) => {
     setOverlay(kind);
+  }, []);
+
+  const handleContactSelect = useCallback((email: string) => {
+    const host = hostRef.current;
+    if (!host) return;
+    const panel = host.querySelector(".md-contacts-panel");
+    if (!panel) return;
+    panel.querySelectorAll<HTMLElement>(".md-lined-list > [data-active]").forEach((row) => {
+      const rowEmail =
+        row.querySelector<HTMLElement>(".text-text-500")?.getAttribute("title") ||
+        row.querySelector(".text-text-500")?.textContent?.trim() ||
+        "";
+      const active = rowEmail.toLowerCase() === email.toLowerCase();
+      row.setAttribute("data-active", active ? "true" : "false");
+      row.classList.toggle("bg-subtle", active);
+      if (active) row.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    });
+  }, []);
+
+  const handleContactAdd = useCallback((contact: { name: string; email: string }) => {
+    const host = hostRef.current;
+    if (!host) return;
+    const list = host.querySelector<HTMLElement>(".md-contacts-panel .md-lined-list");
+    if (!list) return;
+    const avatar = `/api/avatar?name=${encodeURIComponent(contact.name)}&background=E5E5E5&color=171717`;
+    const wrap = document.createElement("div");
+    wrap.innerHTML = contactRowHtml({ ...contact, avatar });
+    const row = wrap.firstElementChild as HTMLElement | null;
+    if (!row) return;
+    list.prepend(row);
+    updateContactsPagination(host);
+    const rewire = (host as HTMLElement & { __wireContactRows?: () => void }).__wireContactRows;
+    const sync = (host as HTMLElement & { __syncContacts?: () => void }).__syncContacts;
+    rewire?.();
+    sync?.();
+    handleContactSelect(contact.email);
+  }, [handleContactSelect]);
+
+  const handleContactDeleteConfirm = useCallback(() => {
+    const host = hostRef.current;
+    if (!host) return;
+    const pending = host.querySelector<HTMLElement>(
+      ".md-contacts-panel .md-lined-list > [data-delete-pending='1']",
+    );
+    pending?.remove();
+    updateContactsPagination(host);
+    const sync = (host as HTMLElement & { __syncContacts?: () => void }).__syncContacts;
+    sync?.();
+    setContactDeleteTarget(null);
   }, []);
 
   useEffect(() => {
@@ -394,6 +569,7 @@ export function TruHuddleSandboxClient({ html }: Props) {
     wireMute(host, muted, toggleMuted);
     wireOverlayTriggers(host, openOverlay);
     wireInboxConversations(host);
+    wireContacts(host, openOverlay, setContacts, setContactDeleteTarget);
     setRailHtml(readRailHtml(host));
 
     host.querySelectorAll('[aria-label="Notifications"]').forEach((btn) => {
@@ -449,6 +625,11 @@ export function TruHuddleSandboxClient({ html }: Props) {
         onClose={closeOverlay}
         railHtml={railHtml}
         onOpenOverlay={openNestedOverlay}
+        contacts={contacts}
+        contactDeleteTarget={contactDeleteTarget}
+        onContactSelect={handleContactSelect}
+        onContactAdd={handleContactAdd}
+        onContactDeleteConfirm={handleContactDeleteConfirm}
       />
     </>
   );
