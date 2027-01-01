@@ -16,6 +16,7 @@ const SEARCH_ITEMS = [
   { id: "workspace", href: "/workspace", label: "Workspace", hint: "Team and settings" },
   { id: "members", href: "/members", label: "Team", hint: "Who can answer customers" },
   { id: "settings", href: "/settings", label: "Settings", hint: "Account preferences" },
+  { id: "integrations", href: "/integrations", label: "Integrations", hint: "Connected apps" },
   { id: "billing", href: "/billing", label: "Billing", hint: "Plan and invoices" },
 ] as const;
 

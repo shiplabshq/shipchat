@@ -388,9 +388,49 @@ const SETTINGS_MEMBERS_HTML = `<div class="md-pinned-card md-scroll-panel flex f
 
 const SETTINGS_ORG_HTML = `<div class="md-pinned-card md-scroll-panel flex flex-col gap-8 rounded-2xl p-6 bg-surface w-full" data-settings-panel="organization"><div><h2 class="text-foreground text-xl mb-1 tracking-tight">Organization</h2><p class="text-base text-text-500">Workspace name and public details for Northstar Studio.</p></div><form class="flex flex-1 flex-col gap-6 w-full max-w-5xl" autocomplete="off" data-settings-org-form="1"><div class="space-y-2 w-full max-w-xl"><label class="text-base text-text-500 block">Workspace name</label><input placeholder="Workspace name" autocomplete="off" spellcheck="false" class="w-full px-2 py-3 text-base bg-transparent border-b border-line text-foreground transition-all outline-none focus:border-brand-primary" type="text" value="Northstar Studio"></div><div class="space-y-2 w-full max-w-xl"><label class="text-base text-text-500 block">Support email</label><input placeholder="support@company.com" autocomplete="off" spellcheck="false" class="w-full px-2 py-3 text-base bg-transparent border-b border-line text-foreground transition-all outline-none focus:border-brand-primary" type="email" value="hello@northstar.studio"></div><div class="pt-4"><button type="submit" data-variant="primary" class="md-button px-3! text-sm"><span class="relative z-10 inline-flex items-center justify-center gap-2">Save organization</span></button></div></form></div>`;
 
+function wireWorkspaceSettingsNav(settingsRoot: HTMLElement) {
+  const path = `${window.location.pathname}${window.location.search}`;
+  settingsRoot.querySelectorAll<HTMLAnchorElement>("a.workspace-setting-link").forEach((link) => {
+    const href = link.getAttribute("href") || "";
+    const current =
+      href === "/settings"
+        ? path === "/settings" || path === "/settings?"
+        : path === href || path.startsWith(`${href}&`) || path.startsWith(`${href}?`);
+    if (current) link.setAttribute("aria-current", "page");
+    else link.removeAttribute("aria-current");
+  });
+}
+
+function wireIntegrations(root: HTMLElement) {
+  const page = root.querySelector<HTMLElement>(".md-page.md-inset-page");
+  if (!page || !page.querySelector("h1")?.textContent?.includes("Integrations")) return;
+
+  page.querySelectorAll<HTMLAnchorElement>("a[data-integration-action]").forEach((link) => {
+    if (link.dataset.wired === "1") return;
+    link.dataset.wired = "1";
+    link.addEventListener("click", (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      const action = link.dataset.integrationAction || "";
+      const label = (link.textContent || "").replace(/\s+/g, " ").trim() || "Settings";
+      const prev = link.innerHTML;
+      const flash =
+        action === "open-store"
+          ? "App Store opens here when connected"
+          : `${label} opens here when connected`;
+      link.textContent = flash;
+      window.setTimeout(() => {
+        link.innerHTML = prev;
+      }, 1600);
+    });
+  });
+}
+
 function wireSettings(root: HTMLElement) {
   const settingsRoot = root.querySelector<HTMLElement>('[data-settings="true"]');
   if (!settingsRoot) return;
+
+  wireWorkspaceSettingsNav(settingsRoot);
 
   const page = settingsRoot.querySelector<HTMLElement>(".workspace-page .md-scroll-page") ||
     settingsRoot.querySelector<HTMLElement>(".md-scroll-page");
@@ -566,18 +606,6 @@ function wireSettings(root: HTMLElement) {
       if (!label || label === activeTab) return;
       showPanel(label);
     });
-  });
-
-  // Highlight left settings nav for /settings vs ?tab=*
-  const path = `${window.location.pathname}${window.location.search}`;
-  settingsRoot.querySelectorAll<HTMLAnchorElement>("a.workspace-setting-link").forEach((link) => {
-    const href = link.getAttribute("href") || "";
-    const current =
-      href === "/settings"
-        ? path === "/settings" || path === "/settings?"
-        : path === href || path.startsWith(`${href}&`);
-    if (current) link.setAttribute("aria-current", "page");
-    else link.removeAttribute("aria-current");
   });
 
   wireProfileForm(profilePanel);
@@ -773,6 +801,7 @@ export function TruHuddleSandboxClient({ html }: Props) {
     wireInboxConversations(host);
     wireContacts(host, openOverlay, setContacts, setContactDeleteTarget);
     wireSettings(host);
+    wireIntegrations(host);
     setRailHtml(readRailHtml(host));
 
     host.querySelectorAll('[aria-label="Notifications"]').forEach((btn) => {
