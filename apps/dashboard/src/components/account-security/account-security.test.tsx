@@ -3,7 +3,6 @@ import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { baseDictionary } from "@/i18n";
-import LoginPage from "@/app/(auth)/login/page";
 import { TwoFactorChallenge } from "@/app/(auth)/two-factor/challenge";
 import { TwoFactorSetting } from "@/app/(dashboard)/settings/_components/TwoFactorSetting";
 import { PasskeysSetting } from "@/app/(dashboard)/settings/_components/PasskeysSetting";
@@ -27,10 +26,15 @@ const h = vi.hoisted(() => ({
   sessionError: null as { message: string } | null,
   passkeys: [{ id: "key-one", name: "Laptop", deviceType: "multiDevice", backedUp: true }],
   params: new URLSearchParams(),
+  redirectTo: null as string | null,
 }));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: h.push }),
   useSearchParams: () => h.params,
+  redirect: (to: string) => {
+    h.redirectTo = to;
+    throw new Error(`NEXT_REDIRECT:${to}`);
+  },
 }));
 vi.mock("@/components/i18n-provider", () => ({
   useI18n: () => ({ t: baseDictionary }),
@@ -85,6 +89,7 @@ beforeEach(() => {
   h.user.id = "owner";
   h.user.twoFactorEnabled = false;
   h.sessionError = null;
+  h.redirectTo = null;
   h.params = new URLSearchParams("returnTo=%2Fmcp%2Fauthorize%3Fclient_id%3Dexample");
   for (const value of Object.values(h)) if (vi.isMockFunction(value)) value.mockReset();
   h.listAccounts.mockResolvedValue({ data: [{ providerId: "credential" }], error: null });
@@ -134,23 +139,18 @@ async function submit() {
 }
 
 describe("primary login continuation", () => {
-  it.each(["password", "passkey"])(
-    "routes %s sign-in to the second factor without losing MCP consent",
-    async (method) => {
-      h.email.mockResolvedValue({ data: { twoFactorRedirect: true }, error: null });
-      h.passkey.mockResolvedValue({ data: { twoFactorRedirect: true }, error: null });
-      await render(<LoginPage />);
-      if (method === "password") {
-        await fill("login-email", "owner@example.test");
-        await fill("login-password", "test-password");
-        await submit();
-      } else await click(authCopy.passkeySignIn);
-      expect(h.push).toHaveBeenCalledWith(
-        "/two-factor?returnTo=%2Fmcp%2Fauthorize%3Fclient_id%3Dexample",
-      );
-      expect(h.push).not.toHaveBeenCalledWith("/");
-    },
-  );
+  it("forwards /login into /auth without dropping the MCP consent returnTo", async () => {
+    h.redirectTo = null;
+    const LoginRedirect = (await import("@/app/(auth)/login/page")).default;
+    await expect(
+      LoginRedirect({
+        searchParams: Promise.resolve({
+          returnTo: "/mcp/authorize?client_id=example",
+        }),
+      }),
+    ).rejects.toThrow(/NEXT_REDIRECT/);
+    expect(h.redirectTo).toBe("/auth?returnTo=%2Fmcp%2Fauthorize%3Fclient_id%3Dexample");
+  });
 });
 
 describe("second factor challenge", () => {
