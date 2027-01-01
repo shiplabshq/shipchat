@@ -447,11 +447,11 @@ function WorkspaceOverlay({ onClose }: { onClose: () => void }) {
   const router = useRouter();
   const workspaces = [
     {
-      id: "empire",
-      name: "Empire Tech Labs",
+      id: "northstar",
+      name: "Northstar Studio",
       role: "owner",
       href: "/workspace",
-      avatar: "/api/avatar?name=Empire+Tech+Labs&background=000000&color=FFFFFF",
+      avatar: "/assets/sandbox/workspace-logo.svg",
     },
   ];
 
@@ -468,7 +468,7 @@ function WorkspaceOverlay({ onClose }: { onClose: () => void }) {
               router.push(ws.href);
             }}
           >
-            <img alt="" src={ws.avatar} className="size-9 rounded-full object-cover dark:invert" />
+            <img alt="" src={ws.avatar} className="size-9 rounded-full object-cover" />
             <span className="min-w-0 flex-1">
               <span className="block truncate text-base text-foreground">{ws.name}</span>
               <span className="mt-0.5 block truncate text-xs capitalize text-text-500">{ws.role}</span>

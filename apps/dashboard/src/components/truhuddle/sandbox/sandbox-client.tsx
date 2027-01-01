@@ -197,6 +197,76 @@ function isAccountButton(btn: HTMLButtonElement) {
   );
 }
 
+function escapeHtml(value: string) {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function wireInboxConversations(root: HTMLElement) {
+  const grid = root.querySelector<HTMLElement>(".md-inbox-grid");
+  const thread = root.querySelector<HTMLElement>(".md-inbox-thread");
+  const rows = root.querySelectorAll<HTMLButtonElement>(".md-inbox-rows button[type='button']");
+  if (!grid || !thread || rows.length === 0) return;
+
+  const emptyHtml = thread.innerHTML;
+
+  rows.forEach((btn) => {
+    if (btn.dataset.wired === "inbox-row") return;
+    btn.dataset.wired = "inbox-row";
+    btn.addEventListener("click", () => {
+      rows.forEach((row) => row.setAttribute("data-active", "false"));
+      btn.setAttribute("data-active", "true");
+      grid.setAttribute("data-thread-open", "true");
+
+      const name =
+        btn.querySelector(".text-foreground")?.textContent?.trim() || "Conversation";
+      const preview =
+        btn.querySelector(".text-text-500")?.textContent?.trim() || "No messages yet.";
+      const avatar =
+        btn.querySelector<HTMLImageElement>("img.workspace-avatar, img.rounded-full")?.src ||
+        `/api/avatar?name=${encodeURIComponent(name)}`;
+      const badge =
+        btn.querySelector(".bg-warning-soft, .bg-primary-container, .bg-secondary-container, .bg-tertiary-container")
+          ?.textContent?.trim() || "";
+
+      thread.innerHTML = `
+<div class="flex h-full min-h-0 flex-col">
+  <div class="flex items-center gap-3 border-b border-line-soft pb-3">
+    <button type="button" aria-label="Back to conversations" class="md-icon-button md-state md:hidden shrink-0">
+      <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" color="currentColor"><path d="M15 6C15 6 9.00001 10.4189 9 12C8.99999 13.5812 15 18 15 18" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"></path></svg>
+    </button>
+    <img class="size-9 rounded-full object-cover workspace-avatar bg-subtle shrink-0" alt="" src="${escapeHtml(avatar)}">
+    <div class="min-w-0 flex-1">
+      <p class="truncate text-base text-foreground">${escapeHtml(name)}</p>
+      <p class="truncate text-sm text-text-500">${badge ? escapeHtml(badge) : "Open conversation"}</p>
+    </div>
+  </div>
+  <div class="md-scroll-region flex-1 min-h-0 py-4 space-y-3">
+    <div class="flex justify-start">
+      <div class="max-w-[85%] rounded-2xl bg-subtle px-3.5 py-2.5 text-sm text-foreground">${escapeHtml(preview)}</div>
+    </div>
+  </div>
+  <div class="border-t border-line-soft pt-3">
+    <div class="flex items-end gap-2 rounded-2xl bg-subtle px-3 py-2">
+      <textarea rows="1" placeholder="Write a reply" class="min-h-10 max-h-32 w-full resize-none bg-transparent text-sm text-foreground outline-none placeholder:text-text-400"></textarea>
+      <button type="button" class="md-button shrink-0" data-variant="primary"><span class="relative z-10">Send</span></button>
+    </div>
+  </div>
+</div>`;
+
+      const back = thread.querySelector<HTMLButtonElement>('[aria-label="Back to conversations"]');
+      back?.addEventListener("click", () => {
+        grid.setAttribute("data-thread-open", "false");
+        rows.forEach((row) => row.setAttribute("data-active", "false"));
+        thread.innerHTML = emptyHtml;
+      });
+    });
+  });
+}
+
 function wireOverlayTriggers(
   root: HTMLElement,
   openOverlay: (kind: Exclude<SandboxOverlay, null>) => void,
@@ -323,6 +393,7 @@ export function TruHuddleSandboxClient({ html }: Props) {
     wireLogout(host);
     wireMute(host, muted, toggleMuted);
     wireOverlayTriggers(host, openOverlay);
+    wireInboxConversations(host);
     setRailHtml(readRailHtml(host));
 
     host.querySelectorAll('[aria-label="Notifications"]').forEach((btn) => {
