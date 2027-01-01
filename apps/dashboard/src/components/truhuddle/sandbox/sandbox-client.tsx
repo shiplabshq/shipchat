@@ -879,14 +879,16 @@ export function TruHuddleSandboxClient({ html }: Props) {
     });
   }, []);
 
-  const handleContactAdd = useCallback((contact: { name: string; email: string }) => {
+  const handleContactAdd = useCallback((contact: { name: string; email: string; avatar?: string }) => {
     const host = hostRef.current;
     if (!host) return;
     const list = host.querySelector<HTMLElement>(".md-contacts-panel .md-lined-list");
     if (!list) return;
-    const avatar = `/api/avatar?name=${encodeURIComponent(contact.name)}&background=E5E5E5&color=171717`;
+    const avatar =
+      contact.avatar ||
+      `/api/avatar?name=${encodeURIComponent(contact.name)}&background=E5E5E5&color=171717`;
     const wrap = document.createElement("div");
-    wrap.innerHTML = contactRowHtml({ ...contact, avatar });
+    wrap.innerHTML = contactRowHtml({ name: contact.name, email: contact.email, avatar });
     const row = wrap.firstElementChild as HTMLElement | null;
     if (!row) return;
     list.prepend(row);

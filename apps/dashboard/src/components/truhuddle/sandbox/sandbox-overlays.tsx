@@ -100,7 +100,7 @@ type Props = {
   contacts?: SandboxContact[];
   contactDeleteTarget?: SandboxContact | null;
   onContactSelect?: (email: string) => void;
-  onContactAdd?: (contact: { name: string; email: string }) => void;
+  onContactAdd?: (contact: { name: string; email: string; avatar?: string }) => void;
   onContactDeleteConfirm?: () => void;
 };
 
@@ -644,65 +644,555 @@ function ContactSearchOverlay({
   );
 }
 
+const AVATAR_COLORS = [
+  { bg: "D3E3FD", text: "041E49", name: "Blue" },
+  { bg: "C2E7FF", text: "001D35", name: "Sky" },
+  { bg: "C4EED0", text: "072711", name: "Green" },
+  { bg: "FFF0B3", text: "3D2E00", name: "Yellow" },
+  { bg: "FFDCC2", text: "2A1700", name: "Peach" },
+  { bg: "F9DEDC", text: "410E0B", name: "Rose" },
+  { bg: "EADDFF", text: "21005D", name: "Purple" },
+] as const;
+
+function hashAvatarColors(seed: string) {
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < seed.length; i++) {
+    hash = Math.imul(hash ^ seed.charCodeAt(i), 0x1000193);
+  }
+  return AVATAR_COLORS[(hash >>> 0) % AVATAR_COLORS.length];
+}
+
+function isHexColor(value: string) {
+  return /^#[\da-f]{6}$/i.test(value);
+}
+
+function normalizeHexColor(value: string) {
+  return `#${value.replace(/[^\da-f]/gi, "").slice(0, 6).toUpperCase()}`;
+}
+
+function isValidEmail(value: string) {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
+}
+
+function avatarUrlFor(name: string, background: string, text: string) {
+  const bg = background.replace(/^#/, "");
+  const color = text.replace(/^#/, "");
+  return `/api/avatar?name=${encodeURIComponent(name || "Visitor")}&background=${encodeURIComponent(bg)}&color=${encodeURIComponent(color)}`;
+}
+
+function StrokeIcon({
+  paths,
+  size = 18,
+  className,
+}: {
+  paths: React.ReactNode;
+  size?: number;
+  className?: string;
+}) {
+  return (
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      color="currentColor"
+      className={className}
+      aria-hidden="true"
+    >
+      {paths}
+    </svg>
+  );
+}
+
+function PlusIcon({ size = 17 }: { size?: number }) {
+  return (
+    <StrokeIcon size={size} paths={<path d="M12 4V20M20 12H4" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" />} />
+  );
+}
+
+function MinusIcon({ size = 17 }: { size?: number }) {
+  return (
+    <StrokeIcon size={size} paths={<path d="M20 12L4 12" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" />} />
+  );
+}
+
+function BackIcon({ size = 19 }: { size?: number }) {
+  return (
+    <StrokeIcon size={size} paths={<path d="M15 6C15 6 9.00001 10.4189 9 12C8.99999 13.5812 15 18 15 18" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" />} />
+  );
+}
+
+function PaletteIcon({ size = 16 }: { size?: number }) {
+  return (
+    <StrokeIcon
+      size={size}
+      paths={
+        <>
+          <path
+            d="M22 12C22 6.47715 17.5228 2 12 2C6.47715 2 2 6.47715 2 12C2 17.5228 6.47715 22 12 22C12.8417 22 14 22.1163 14 21C14 20.391 13.6832 19.9212 13.3686 19.4544C12.9082 18.7715 12.4523 18.0953 13 17C13.6667 15.6667 14.7778 15.6667 16.4815 15.6667C17.3334 15.6667 18.3334 15.6667 19.5 15.5C21.601 15.1999 22 13.9084 22 12Z"
+            stroke="currentColor"
+            strokeWidth="1.5"
+          />
+          <circle cx="9.5" cy="8.5" r="1.5" stroke="currentColor" strokeWidth="1.5" />
+          <circle cx="16.5" cy="9.5" r="1.5" stroke="currentColor" strokeWidth="1.5" />
+          <path
+            d="M7.125 15H7M7.25 15C7.25 15.1381 7.13807 15.25 7 15.25C6.86193 15.25 6.75 15.1381 6.75 15C6.75 14.8619 6.86193 14.75 7 14.75C7.13807 14.75 7.25 14.8619 7.25 15Z"
+            stroke="currentColor"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            strokeWidth="1.5"
+          />
+        </>
+      }
+    />
+  );
+}
+
+function CameraIcon({ size = 14 }: { size?: number }) {
+  return (
+    <StrokeIcon
+      size={size}
+      paths={
+        <>
+          <path
+            d="M12.6974 3.5H11.303C10.5884 3.5 10.2311 3.5 9.91067 3.612C9.71499 3.68039 9.53113 3.77879 9.36568 3.90367C9.09474 4.10816 8.89655 4.40544 8.50018 5L8.50017 5.00001C8.29717 5.30453 7.99794 5.75337 7.87867 5.87871C7.58314 6.18927 7.19563 6.39666 6.77329 6.47029C6.60284 6.5 6.41985 6.5 6.05387 6.5C5.07379 6.5 4.58376 6.5 4.18307 6.61342C3.18074 6.89716 2.39734 7.68055 2.1136 8.68289C2.00018 9.08357 2.00018 9.57361 2.00018 10.5537V14.5C2.00018 17.3284 2.00018 18.7426 2.87886 19.6213C3.75754 20.5 5.17176 20.5 8.00018 20.5H16.0002C18.8286 20.5 20.2428 20.5 21.1215 19.6213C22.0002 18.7426 22.0002 17.3284 22.0002 14.5V10.5537C22.0002 9.57361 22.0002 9.08357 21.8868 8.68289C21.603 7.68055 20.8196 6.89716 19.8173 6.61342C19.4166 6.5 18.9266 6.5 17.9465 6.5C17.5805 6.5 17.3975 6.5 17.2271 6.47029C16.8047 6.39666 16.4172 6.18927 16.1217 5.87871C16.0024 5.75336 15.7032 5.30451 15.5002 5C15.1038 4.40544 14.9056 4.10816 14.6347 3.90367C14.4692 3.77879 14.2854 3.68039 14.0897 3.612C13.7693 3.5 13.412 3.5 12.6974 3.5Z"
+            stroke="currentColor"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            strokeWidth="1.5"
+          />
+          <path
+            d="M16.0002 13C16.0002 15.2091 14.2093 17 12.0002 17C9.79104 17 8.00018 15.2091 8.00018 13C8.00018 10.7909 9.79104 9 12.0002 9C14.2093 9 16.0002 10.7909 16.0002 13Z"
+            stroke="currentColor"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            strokeWidth="1.5"
+          />
+          <path
+            d="M19.1252 9.5H19.0002M19.2502 9.5C19.2502 9.63807 19.1383 9.75 19.0002 9.75C18.8621 9.75 18.7502 9.63807 18.7502 9.5C18.7502 9.36193 18.8621 9.25 19.0002 9.25C19.1383 9.25 19.2502 9.36193 19.2502 9.5Z"
+            stroke="currentColor"
+            strokeLinecap="round"
+            strokeWidth="1.5"
+          />
+        </>
+      }
+    />
+  );
+}
+
+function CheckCircleIcon({ size = 21 }: { size?: number }) {
+  return (
+    <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" color="currentColor" aria-hidden="true">
+      <path
+        d="M1.25 12C1.25 17.9371 6.06294 22.75 12 22.75C17.9371 22.75 22.75 17.9371 22.75 12C22.75 6.06294 17.9371 1.25 12 1.25C6.06294 1.25 1.25 6.06294 1.25 12ZM16.6757 8.26285C17.0828 8.63604 17.1103 9.26861 16.7372 9.67573L11.2372 15.6757C11.0528 15.8768 10.7944 15.9938 10.5217 15.9998C10.249 16.0057 9.98576 15.9 9.79289 15.7071L7.29289 13.2071C6.90237 12.8166 6.90237 12.1834 7.29289 11.7929C7.68342 11.4024 8.31658 11.4024 8.70711 11.7929L10.4686 13.5544L15.2628 8.32428C15.636 7.91716 16.2686 7.88966 16.6757 8.26285Z"
+        fill="currentColor"
+        fillRule="evenodd"
+        clipRule="evenodd"
+      />
+    </svg>
+  );
+}
+
+function ContactField({
+  label,
+  value,
+  onChange,
+  type = "text",
+  maxLength,
+  disabled,
+  multiline,
+  autoFocus,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  type?: string;
+  maxLength?: number;
+  disabled?: boolean;
+  multiline?: boolean;
+  autoFocus?: boolean;
+}) {
+  const id = useId();
+  return (
+    <div className="space-y-2 flex-1 w-full">
+      <label htmlFor={id} className="text-base text-text-500 block">
+        {label}
+      </label>
+      {multiline ? (
+        <textarea
+          id={id}
+          value={value}
+          onChange={(event) => onChange(event.target.value.slice(0, maxLength || 16000))}
+          maxLength={maxLength || 16000}
+          disabled={disabled}
+          rows={4}
+          className="w-full px-2 py-3 text-base bg-transparent border-b border-line text-foreground outline-none focus:border-brand-primary disabled:opacity-50 resize-none"
+        />
+      ) : (
+        <input
+          id={id}
+          type={type}
+          value={value}
+          onChange={(event) => onChange(event.target.value.substring(0, maxLength || 100))}
+          disabled={disabled}
+          autoFocus={autoFocus}
+          autoComplete="off"
+          spellCheck={false}
+          className="w-full px-2 py-3 text-base bg-transparent border-b border-line text-foreground transition-all outline-none focus:border-brand-primary disabled:opacity-50"
+        />
+      )}
+    </div>
+  );
+}
+
 function ContactAddOverlay({
   onClose,
   onAdd,
 }: {
   onClose: () => void;
-  onAdd: (contact: { name: string; email: string }) => void;
+  onAdd: (contact: { name: string; email: string; avatar?: string }) => void;
 }) {
+  const titleId = useId();
+  const fileRef = useRef<HTMLInputElement>(null);
+  const initialColors = useMemo(() => hashAvatarColors("new-contact"), []);
+  const [view, setView] = useState<"details" | "colors" | "field">("details");
+  const [moreDetails, setMoreDetails] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [emailError, setEmailError] = useState("");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
-  const nameRef = useRef<HTMLInputElement>(null);
-  useEscape(onClose);
-  useEffect(() => {
-    nameRef.current?.focus();
-  }, []);
+  const [blocked, setBlocked] = useState(false);
+  const [phone, setPhone] = useState("");
+  const [address, setAddress] = useState("");
+  const [avatarUrl, setAvatarUrl] = useState("");
+  const [avatarBackground, setAvatarBackground] = useState(`#${initialColors.bg}`);
+  const [avatarText, setAvatarText] = useState(`#${initialColors.text}`);
+  const [customFields, setCustomFields] = useState<Array<{ key: string; name: string; value: string }>>([]);
+  const [fieldDraft, setFieldDraft] = useState({ key: "", name: "" });
+  const [extra, setExtra] = useState<Record<string, string>>({});
 
-  const canSubmit = name.trim().length > 0 && email.trim().includes("@");
+  useEscape(() => {
+    if (!saving) onClose();
+  });
+
+  const title =
+    view === "colors" ? "Avatar colors" : view === "field" ? "Create contact field" : "Add contact";
+
+  const previewAvatar = avatarUrl || avatarUrlFor(name || "Visitor", avatarBackground, avatarText);
+
+  const saveContact = () => {
+    if (saving) return;
+    if (!isValidEmail(email)) {
+      setEmailError("Enter a valid email address.");
+      return;
+    }
+    setEmailError("");
+    setSaving(true);
+    onAdd({
+      name: name.trim(),
+      email: email.trim().toLowerCase(),
+      avatar: avatarUrl || avatarUrlFor(name.trim(), avatarBackground, avatarText),
+    });
+  };
 
   return (
-    <PopupShell title="Add contact" onClose={onClose} maxWidth="max-w-md">
-      <form
-        className="flex flex-col gap-4 px-5 pb-5"
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (!canSubmit) return;
-          onAdd({ name: name.trim(), email: email.trim().toLowerCase() });
+    <div className="fixed inset-0 z-[140] flex items-center justify-center p-4">
+      <button
+        type="button"
+        tabIndex={-1}
+        disabled={saving}
+        aria-label={`Close ${title}`}
+        onClick={() => {
+          if (!saving) onClose();
         }}
+        className="absolute inset-0 bg-black/40"
+      />
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        aria-busy={saving || undefined}
+        className="relative w-full overflow-y-auto bg-surface-container-high text-foreground outline-none p-5 sm:p-6 max-h-[85dvh] rounded-[28px] max-w-lg"
+        style={{ fontFamily: "var(--theme-body, var(--font-league-spartan))" }}
       >
-        <label className="flex flex-col gap-1.5">
-          <span className="text-sm text-text-500">Name</span>
-          <input
-            ref={nameRef}
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-            className="md-command-input w-full rounded-xl bg-subtle px-3 py-2.5 text-base text-foreground outline-none focus:ring-1 focus:ring-line"
-            placeholder="Full name"
-            autoComplete="name"
-          />
-        </label>
-        <label className="flex flex-col gap-1.5">
-          <span className="text-sm text-text-500">Email</span>
-          <input
-            type="email"
-            value={email}
-            onChange={(event) => setEmail(event.target.value)}
-            className="md-command-input w-full rounded-xl bg-subtle px-3 py-2.5 text-base text-foreground outline-none focus:ring-1 focus:ring-line"
-            placeholder="name@example.com"
-            autoComplete="email"
-          />
-        </label>
-        <div className="flex items-center justify-end gap-2 pt-1">
-          <button type="button" className="md-button" data-variant="tonal" onClick={onClose}>
-            <span className="relative z-10">Cancel</span>
-          </button>
-          <button type="submit" className="md-button" data-variant="primary" disabled={!canSubmit}>
-            <span className="relative z-10">Add contact</span>
+        <div className="flex items-center justify-between mb-5 gap-4">
+          <h2 id={titleId} className="text-xl font-light">
+            {title}
+          </h2>
+          <button
+            type="button"
+            disabled={saving}
+            aria-label="Close"
+            onClick={() => {
+              if (!saving) onClose();
+            }}
+            className="shrink-0 rounded-full text-text-400 focus-visible:outline-2 focus-visible:outline-current p-1"
+          >
+            <CloseIcon size={22} />
           </button>
         </div>
-      </form>
-    </PopupShell>
+
+        {view !== "details" && (
+          <button type="button" className="md-button mb-5" data-variant="outline" onClick={() => setView("details")}>
+            <BackIcon />
+            <span className="relative z-10">Back</span>
+          </button>
+        )}
+
+        {view === "field" ? (
+          <div className="space-y-5">
+            <ContactField
+              label="Field name"
+              maxLength={60}
+              value={fieldDraft.name}
+              autoFocus
+              onChange={(value) =>
+                setFieldDraft({
+                  name: value,
+                  key: value
+                    .toLowerCase()
+                    .replace(/[^a-z0-9]+/g, "_")
+                    .replace(/^_+|_+$/g, "")
+                    .slice(0, 40),
+                })
+              }
+            />
+            <ContactField
+              label="Field key"
+              maxLength={40}
+              value={fieldDraft.key}
+              onChange={(value) => setFieldDraft((prev) => ({ ...prev, key: value.toLowerCase().replace(/[^a-z0-9_]/g, "") }))}
+            />
+            <button
+              type="button"
+              className="md-button w-full"
+              data-variant="primary"
+              disabled={!fieldDraft.name.trim() || !/^[a-z][a-z0-9_]*$/.test(fieldDraft.key)}
+              onClick={() => {
+                const key = fieldDraft.key;
+                if (!key || customFields.some((field) => field.key === key)) {
+                  setView("details");
+                  setMoreDetails(true);
+                  setFieldDraft({ key: "", name: "" });
+                  return;
+                }
+                setCustomFields((prev) => [...prev, { key, name: fieldDraft.name.trim(), value: "" }]);
+                setExtra((prev) => ({ ...prev, [key]: "" }));
+                setFieldDraft({ key: "", name: "" });
+                setMoreDetails(true);
+                setView("details");
+              }}
+            >
+              <span className="relative z-10 flex items-center justify-center gap-2">
+                <span className="inline-flex items-center justify-center gap-2">Create field</span>
+              </span>
+            </button>
+          </div>
+        ) : view === "colors" ? (
+          <div className="space-y-6">
+            <div className="flex flex-col items-center gap-3">
+              <span className="relative size-20 shrink-0 inline-flex">
+                <img
+                  src={avatarUrlFor(name || "Visitor", avatarBackground, avatarText)}
+                  className="size-full object-cover rounded-full workspace-avatar bg-subtle"
+                  alt=""
+                />
+              </span>
+              <p className="text-center break-words">{name || "Avatar initials"}</p>
+            </div>
+            <div className="flex flex-wrap justify-center gap-3">
+              {AVATAR_COLORS.map((swatch) => {
+                const selected = avatarBackground.toUpperCase() === `#${swatch.bg}`;
+                return (
+                  <button
+                    key={swatch.bg}
+                    type="button"
+                    aria-label={`Use ${swatch.name} avatar colors`}
+                    aria-pressed={selected}
+                    className="flex flex-col items-center gap-2 p-1 text-xs text-text-500"
+                    onClick={() => {
+                      setAvatarBackground(`#${swatch.bg}`);
+                      setAvatarText(`#${swatch.text}`);
+                    }}
+                  >
+                    <span
+                      style={{ background: `#${swatch.bg}`, color: `#${swatch.text}` }}
+                      className={`grid size-10 place-items-center rounded-full workspace-avatar text-base ${
+                        selected ? "ring-2 ring-brand-primary ring-offset-2 ring-offset-surface-container-high" : ""
+                      }`}
+                    >
+                      AB
+                    </span>
+                    <span>{swatch.name}</span>
+                  </button>
+                );
+              })}
+            </div>
+            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+              <ContactField
+                label="Background color"
+                value={avatarBackground}
+                maxLength={7}
+                onChange={(value) => setAvatarBackground(normalizeHexColor(value))}
+              />
+              <ContactField
+                label="Text color"
+                value={avatarText}
+                maxLength={7}
+                onChange={(value) => setAvatarText(normalizeHexColor(value))}
+              />
+            </div>
+            <button
+              type="button"
+              className="md-button w-full"
+              data-variant="primary"
+              disabled={!isHexColor(avatarBackground) || !isHexColor(avatarText)}
+              onClick={() => setView("details")}
+            >
+              <span className="relative z-10 flex items-center justify-center gap-2">
+                <span className="inline-flex items-center justify-center gap-2">Save Changes</span>
+              </span>
+            </button>
+          </div>
+        ) : (
+          <div className="space-y-6">
+            <div className="flex items-center gap-4">
+              <span className="relative inline-flex shrink-0">
+                <span className="relative size-12 shrink-0 inline-flex">
+                  <img src={previewAvatar} className="size-full object-cover rounded-full workspace-avatar bg-subtle" alt="" />
+                </span>
+                <button
+                  type="button"
+                  aria-label="Upload photo"
+                  title="Upload photo"
+                  className="absolute -bottom-1 -right-1 grid size-6 place-items-center rounded-full border border-line bg-surface-container-high text-foreground disabled:opacity-50"
+                  disabled={saving}
+                  onClick={() => fileRef.current?.click()}
+                >
+                  <CameraIcon />
+                </button>
+                {avatarUrl ? (
+                  <button
+                    type="button"
+                    aria-label="Remove photo"
+                    title="Remove photo"
+                    disabled={saving}
+                    onClick={() => setAvatarUrl("")}
+                    className="absolute -top-1 -right-1 grid size-5 place-items-center rounded-full bg-surface-container-high text-danger disabled:opacity-50"
+                  >
+                    <CloseIcon size={16} />
+                  </button>
+                ) : null}
+              </span>
+              <button
+                type="button"
+                className="md-button"
+                data-variant="outline"
+                disabled={saving}
+                onClick={() => setView("colors")}
+              >
+                <PaletteIcon />
+                <span className="relative z-10">Choose avatar colors</span>
+              </button>
+            </div>
+
+            <input
+              ref={fileRef}
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              className="hidden"
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                event.target.value = "";
+                if (!file) return;
+                setAvatarUrl(URL.createObjectURL(file));
+              }}
+            />
+
+            <ContactField label="Full name" maxLength={120} value={name} onChange={setName} disabled={saving} autoFocus />
+            <ContactField
+              label="Email"
+              maxLength={254}
+              value={email}
+              onChange={(value) => {
+                setEmail(value);
+                if (emailError) setEmailError("");
+              }}
+              type="email"
+              disabled={saving}
+            />
+            {emailError ? (
+              <p role="alert" className="text-sm text-danger">
+                {emailError}
+              </p>
+            ) : null}
+
+            <button
+              type="button"
+              role="checkbox"
+              aria-checked={blocked}
+              disabled={saving}
+              onClick={() => setBlocked((value) => !value)}
+              className="inline-flex items-center gap-3 text-base text-left disabled:opacity-50"
+            >
+              <span
+                className={`size-5 shrink-0 rounded-full flex items-center justify-center ${
+                  blocked ? "text-brand-primary" : "border border-line text-transparent"
+                }`}
+              >
+                {blocked ? <CheckCircleIcon /> : null}
+              </span>
+              <span>Block widget access</span>
+            </button>
+
+            <button
+              type="button"
+              aria-expanded={moreDetails}
+              onClick={() => setMoreDetails((value) => !value)}
+              className="md-button w-full"
+              data-variant="outline"
+            >
+              {moreDetails ? <MinusIcon /> : <PlusIcon />}
+              <span className="relative z-10">{moreDetails ? "Show fewer details" : "Add more details"}</span>
+            </button>
+
+            {moreDetails ? (
+              <div className="space-y-5">
+                <ContactField label="Mobile number" type="tel" maxLength={30} value={phone} onChange={setPhone} />
+                <ContactField label="Address" multiline maxLength={500} value={address} onChange={setAddress} />
+                {customFields.map((field) => (
+                  <ContactField
+                    key={field.key}
+                    label={field.name}
+                    maxLength={1000}
+                    value={extra[field.key] || ""}
+                    onChange={(value) => setExtra((prev) => ({ ...prev, [field.key]: value }))}
+                  />
+                ))}
+                <button type="button" onClick={() => setView("field")} className="md-button" data-variant="outline">
+                  <PlusIcon />
+                  <span className="relative z-10">Create custom field</span>
+                </button>
+              </div>
+            ) : null}
+
+            <button
+              type="button"
+              className="md-button w-full"
+              data-variant="primary"
+              disabled={saving || !name.trim()}
+              aria-busy={saving || undefined}
+              onClick={saveContact}
+            >
+              <span className="relative z-10 flex items-center justify-center gap-2">
+                <span className="inline-flex items-center justify-center gap-2">Save contact</span>
+              </span>
+            </button>
+          </div>
+        )}
+      </div>
+    </div>
   );
 }
 
