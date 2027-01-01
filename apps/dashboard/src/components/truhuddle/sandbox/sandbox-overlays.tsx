@@ -200,7 +200,11 @@ function PopupShell({
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className={`md-popup md-dialog-panel relative flex max-h-[80vh] w-full ${maxWidth} flex-col overflow-hidden rounded-[28px] bg-surface-container-high`}
+        className={`md-popup md-dialog-panel relative flex max-h-[80vh] w-full ${maxWidth} flex-col overflow-hidden bg-surface-container-high text-foreground`}
+        style={{
+          borderRadius: "var(--workspace-panel, var(--md-shape-dialog, 28px))",
+          fontFamily: "var(--theme-body, var(--font-league-spartan))",
+        }}
       >
         <div className="flex shrink-0 items-center justify-between p-5">
           <h3 id={titleId} className="text-lg tracking-tight text-foreground">
@@ -245,13 +249,19 @@ function SearchOverlay({ onClose }: { onClose: () => void }) {
   };
 
   return (
-    <div className="md-search-overlay fixed inset-0 z-[150] flex items-start justify-center px-4 pt-[12dvh] pb-4">
-      <button type="button" tabIndex={-1} aria-label="Close search" onClick={onClose} className="absolute inset-0 bg-black/35" />
+    <div className="md-search-overlay fixed inset-0 z-[150] flex">
+      <button
+        type="button"
+        tabIndex={-1}
+        aria-label="Close search"
+        onClick={onClose}
+        className="absolute inset-0 bg-black/35 max-md:hidden"
+      />
       <div
         role="dialog"
         aria-modal="true"
         aria-label={label}
-        className="md-search-panel relative flex max-h-[72dvh] w-full min-w-0 max-w-2xl flex-col overflow-hidden rounded-[28px] bg-surface-container-high text-foreground"
+        className="md-search-panel relative flex h-full min-h-0 w-full min-w-0 flex-col overflow-hidden bg-surface-container-high text-foreground"
         style={{ fontFamily: "var(--theme-body, var(--font-league-spartan))" }}
       >
         <div className="flex shrink-0 items-center gap-3 p-4 sm:p-5">
@@ -279,7 +289,7 @@ function SearchOverlay({ onClose }: { onClose: () => void }) {
             <CloseIcon />
           </button>
         </div>
-        <div className="md-search-results md-lined-list min-h-0 space-y-1 overflow-y-auto overscroll-contain p-3">
+        <div className="md-search-results md-lined-list min-h-0 flex-1 space-y-1 overflow-y-auto overscroll-contain p-3">
           {found.map((item) => (
             <button
               key={item.id}
@@ -506,26 +516,31 @@ function WorkspaceOverlay({ onClose }: { onClose: () => void }) {
   ];
 
   return (
-    <PopupShell title="Workspaces" onClose={onClose}>
-      <div className="md-lined-list space-y-1 px-3 pb-5">
-        {workspaces.map((ws) => (
-          <button
-            key={ws.id}
-            type="button"
-            className="flex w-full items-center gap-3 rounded-xl bg-subtle px-3 py-3 text-left"
-            onClick={() => {
-              onClose();
-              router.push(ws.href);
-            }}
-          >
-            <img alt="" src={ws.avatar} className="size-9 rounded-full object-cover" />
-            <span className="min-w-0 flex-1">
-              <span className="block truncate text-base text-foreground">{ws.name}</span>
-              <span className="mt-0.5 block truncate text-xs capitalize text-text-500">{ws.role}</span>
-            </span>
-            <span className="text-sm text-text-500">Current</span>
-          </button>
-        ))}
+    <PopupShell title="Workspaces" onClose={onClose} maxWidth="max-w-md">
+      <div className="md-workspace-picker px-3 pb-5">
+        <div className="md-workspace-list">
+          {workspaces.map((ws) => (
+            <button
+              key={ws.id}
+              type="button"
+              className="md-settings-row md-state"
+              aria-current="true"
+              onClick={() => {
+                onClose();
+                router.push(ws.href);
+              }}
+            >
+              <span className="md-tool-icon overflow-hidden p-0">
+                <img alt="" src={ws.avatar} className="size-full object-cover" />
+              </span>
+              <span className="min-w-0 flex-1 text-left">
+                <span className="block truncate text-base text-foreground">{ws.name}</span>
+                <span className="mt-0.5 block truncate text-xs capitalize text-text-500">{ws.role}</span>
+              </span>
+              <span className="shrink-0 text-sm text-text-500">Current</span>
+            </button>
+          ))}
+        </div>
       </div>
     </PopupShell>
   );
@@ -558,13 +573,19 @@ function ContactSearchOverlay({
   }, [contacts, query]);
 
   return (
-    <div className="md-search-overlay fixed inset-0 z-[150] flex items-start justify-center px-4 pt-[12dvh] pb-4">
-      <button type="button" tabIndex={-1} aria-label="Close search" onClick={onClose} className="absolute inset-0 bg-black/35" />
+    <div className="md-search-overlay fixed inset-0 z-[150] flex">
+      <button
+        type="button"
+        tabIndex={-1}
+        aria-label="Close search"
+        onClick={onClose}
+        className="absolute inset-0 bg-black/35 max-md:hidden"
+      />
       <div
         role="dialog"
         aria-modal="true"
         aria-label={label}
-        className="md-search-panel relative flex max-h-[72dvh] w-full min-w-0 max-w-2xl flex-col overflow-hidden rounded-[28px] bg-surface-container-high text-foreground"
+        className="md-search-panel relative flex h-full min-h-0 w-full min-w-0 flex-col overflow-hidden bg-surface-container-high text-foreground"
         style={{ fontFamily: "var(--theme-body, var(--font-league-spartan))" }}
       >
         <div className="flex shrink-0 items-center gap-3 p-4 sm:p-5">
@@ -592,7 +613,7 @@ function ContactSearchOverlay({
             <CloseIcon />
           </button>
         </div>
-        <div className="md-search-results md-lined-list min-h-0 space-y-1 overflow-y-auto overscroll-contain p-3">
+        <div className="md-search-results md-lined-list min-h-0 flex-1 space-y-1 overflow-y-auto overscroll-contain p-3">
           {found.map((contact) => (
             <button
               key={contact.email}
@@ -852,10 +873,10 @@ function NavigationDrawer({
         role="dialog"
         aria-modal="true"
         aria-label="Navigation"
-        className="md-navigation-drawer md-popup relative z-[141] w-full overflow-y-auto bg-surface-container-high p-5 text-foreground outline-none sm:p-6"
+        className="md-navigation-drawer md-popup relative z-[141] flex h-full max-h-[100dvh] flex-col overflow-y-auto bg-surface-container-high text-foreground outline-none"
         style={{ fontFamily: "var(--theme-body, var(--font-league-spartan))" }}
       >
-        <div className="mb-5 flex items-center justify-between gap-2">
+        <div className="mb-4 flex shrink-0 items-center justify-between gap-2 px-1">
           <h2 className="min-w-0 flex-1 text-xl font-light tracking-tight text-foreground">Navigation</h2>
           <button
             type="button"
