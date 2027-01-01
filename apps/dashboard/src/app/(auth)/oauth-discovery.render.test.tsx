@@ -4,16 +4,22 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { I18nProvider } from "@/components/i18n-provider";
 import { AuthProviders } from "./providers";
 import LoginPage from "./login/page";
-import RegisterPage from "./register/page";
 import ForgotPasswordPage from "./forgot-password/page";
 import ResetPasswordPage from "./reset-password/page";
 
-const h = vi.hoisted(() => ({ query: "" }));
+const h = vi.hoisted(() => ({ query: "", redirectTo: "" as string | null }));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn() }),
   useSearchParams: () => new URLSearchParams(h.query),
+  redirect: (to: string) => {
+    h.redirectTo = to;
+    throw new Error(`NEXT_REDIRECT:${to}`);
+  },
 }));
-beforeEach(() => { h.query = ""; });
+beforeEach(() => {
+  h.query = "";
+  h.redirectTo = null;
+});
 vi.mock("@/components/auth-shell", () => ({ AuthShell: ({ children }: { children: ReactNode }) => children }));
 
 function render(Page: typeof LoginPage, selfHosted: boolean, authMode: "local" | "none" | "cloud" = "local") {
@@ -31,7 +37,7 @@ function render(Page: typeof LoginPage, selfHosted: boolean, authMode: "local" |
 }
 
 describe("auth pages use the advertised login providers", () => {
-  it.each([LoginPage, RegisterPage, ForgotPasswordPage, ResetPasswordPage])("retains the app in auth navigation", Page => {
+  it.each([LoginPage, ForgotPasswordPage, ResetPasswordPage])("retains the app in auth navigation", Page => {
     const destination = "/apps/new/minio";
     h.query = new URLSearchParams({ returnTo: destination }).toString();
     const html = render(Page, false);
@@ -45,11 +51,12 @@ describe("auth pages use the advertised login providers", () => {
     expect(html).not.toContain("Continue with Google");
   });
 
-  it("uses the same provider list on the registration page", () => {
-    const html = render(RegisterPage, false);
-    expect(html).toContain("Continue with GitHub");
-    expect(html).toContain("Continue with Authentik");
-    expect(html).not.toContain("Continue with Google");
+  it("routes /register into the shared login+signup page", async () => {
+    const RegisterPage = (await import("./register/page")).default;
+    await expect(
+      RegisterPage({ searchParams: Promise.resolve({ returnTo: "/apps/new/minio" }) }),
+    ).rejects.toThrow(/NEXT_REDIRECT/);
+    expect(h.redirectTo).toBe("/login?returnTo=%2Fapps%2Fnew%2Fminio&mode=signup");
   });
 
   it.each(["none", "cloud"] as const)("keeps the existing %s login flow", mode => {
