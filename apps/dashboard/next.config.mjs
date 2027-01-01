@@ -10,7 +10,9 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 // remote client's OAuth flow — discovery → authorize → token — resolves against
 // the public origin instead of localhost. Only added in proxy builds; cloud/dev
 // (NEXT_PUBLIC_API_PROXY unset) get no rewrites and are unchanged.
-const API_PROXY = process.env.NEXT_PUBLIC_API_PROXY === "true";
+// ShipChat defaults to same-origin proxy while the root API is not ready yet.
+const API_PROXY =
+  process.env.NEXT_PUBLIC_API_PROXY === "true" || process.env.DASHBOARD_NO_API !== "false";
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {

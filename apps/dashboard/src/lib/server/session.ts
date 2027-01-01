@@ -273,7 +273,11 @@ export async function getDeploymentInfoOrNull(
   try {
     return await getDeploymentInfo(options);
   } catch (err) {
-    if (err instanceof ApiUnreachableError) return null;
+    if (err instanceof ApiUnreachableError) {
+      // ShipChat: keep auth/dashboard usable while the root API is not ready.
+      if (NO_API) return NO_API_DEPLOYMENT_INFO;
+      return null;
+    }
     throw err;
   }
 }

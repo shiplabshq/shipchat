@@ -11,7 +11,7 @@ import { I18nProvider } from "@/components/i18n-provider";
 import { brandNameFor } from "@/lib/product-view";
 import { resolveRequestProductView } from "@/lib/server/product-view";
 import { AuthProvider } from "@/context/AuthContext";
-import { getDeploymentInfoOrNull } from "@/lib/server/session";
+import { getDeploymentInfoOrNull, NO_API } from "@/lib/server/session";
 import { NetworkErrorHandler } from "@/components/network-error-handler";
 import { ModalProvider } from "@/context/ModalContext";
 import { DesktopChrome } from "@/components/desktop-chrome";
@@ -172,7 +172,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                   <ModalProvider>
                     <DesktopChrome />
                     <DesktopInstanceLinks />
-                    <NetworkErrorHandler />
+                    {NO_API ? null : <NetworkErrorHandler />}
                     {children}
                   </ModalProvider>
                 </ToastProvider>

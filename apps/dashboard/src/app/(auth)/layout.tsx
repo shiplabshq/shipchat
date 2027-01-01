@@ -42,7 +42,7 @@ export default async function AuthLayout({
   const hasBrowserSession = /\.session_token=/.test(cookieHeader);
 
   const session = hasBrowserSession ? await getSession() : null;
-  if (session === undefined) return <ApiUnavailable />;
+  if (session === undefined && !NO_API) return <ApiUnavailable />;
   const pathWithSearch = hdrs.get("x-pathname-with-search") ?? "";
   const query = pathWithSearch.includes("?")
     ? pathWithSearch.slice(pathWithSearch.indexOf("?"))

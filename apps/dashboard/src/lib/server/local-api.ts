@@ -82,7 +82,9 @@ export async function handleLocalApi(req: Request, segments: string[]): Promise<
   const route = `${req.method} ${segments.join("/").replace(/^api\//, "")}`;
   const store = load();
 
-  if (route === "GET health/env") return json(NO_API_DEPLOYMENT_INFO);
+  if (route === "GET health" || route === "GET health/env") {
+    return route === "GET health" ? json({ ok: true }) : json(NO_API_DEPLOYMENT_INFO);
+  }
 
   if (route === "POST auth/sign-up/email" || route === "POST auth/sign-in/email") {
     const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
@@ -111,7 +113,16 @@ export async function handleLocalApi(req: Request, segments: string[]): Promise<
   if (route === "POST auth/sign-in/social") {
     const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
     const name = SOCIAL_NAMES.get(String(body?.provider)) ?? "This sign-in option";
-    return fail(400, "NOT_AVAILABLE", `${name} isn't available yet`);
+    return fail(400, "NOT_AVAILABLE", `${name} isn't available yet — email sign-in works for now`);
+  }
+
+  if (
+    route === "POST email-otp/send-verification-otp" ||
+    route === "POST auth/forget-password" ||
+    route === "POST auth/reset-password" ||
+    route === "POST auth/send-verification-email"
+  ) {
+    return fail(400, "NOT_AVAILABLE", "Password reset isn't available yet — create an account with email for now");
   }
 
   const current = currentSession(req, store);

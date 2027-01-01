@@ -120,7 +120,9 @@ export function getApiOrigin(rawUrl?: string) {
 export function getAuthBaseUrl() {
   if (API_PROXY_ENABLED) {
     const origin = sameOriginProxyOrigin();
-    if (origin) return `${origin}${DASHBOARD_PROXY_PREFIX}/api/auth`;
+    // Prefer an absolute same-origin URL when we know it; otherwise a relative
+    // proxy path so SSR never latches onto localhost:4000 when PUBLIC_URL is unset.
+    return `${origin ?? ""}${DASHBOARD_PROXY_PREFIX}/api/auth`;
   }
   return `${getApiOrigin()}/api/auth`;
 }
@@ -128,7 +130,7 @@ export function getAuthBaseUrl() {
 export function getRestApiBaseUrl() {
   if (API_PROXY_ENABLED) {
     const origin = sameOriginProxyOrigin();
-    if (origin) return `${origin}${DASHBOARD_PROXY_PREFIX}/api`;
+    return `${origin ?? ""}${DASHBOARD_PROXY_PREFIX}/api`;
   }
   return `${getApiOrigin()}/api`;
 }

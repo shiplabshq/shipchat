@@ -1,4 +1,4 @@
-import { getDeploymentInfoOrNull } from "@/lib/server/session";
+import { getDeploymentInfoOrNull, NO_API } from "@/lib/server/session";
 import { ApiUnavailable } from "@/components/api-unavailable";
 import { OnboardingProviders } from "./providers";
 
@@ -14,7 +14,7 @@ export default async function OnboardingLayout({ children }: { children: React.R
   return (
     <OnboardingProviders
       authMode={deploymentInfo.authMode}
-      selfHosted={deploymentInfo.selfHosted}
+      selfHosted={deploymentInfo.selfHosted && !NO_API}
       cloudAuthUrl={deploymentInfo.cloudAuthUrl}
     >
       <div className="th-page">{children}</div>
