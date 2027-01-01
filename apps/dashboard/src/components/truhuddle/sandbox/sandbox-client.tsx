@@ -225,6 +225,164 @@ function escapeHtml(value: string) {
     .replace(/"/g, "&quot;");
 }
 
+const ICON = {
+  back: `<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" color="currentColor"><path d="M15 6C15 6 9.00001 10.4189 9 12C8.99999 13.5812 15 18 15 18" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"></path></svg>`,
+  call: `<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" color="currentColor"><path d="M3.5 5.5C3.5 14.06 9.94 20.5 18.5 20.5H19.5C20.3284 20.5 21 19.8284 21 19V16.5C21 15.9477 20.5523 15.5 20 15.5H16.5C15.9477 15.5 15.5 15.9477 15.5 16.5V17.5C15.5 17.7761 15.2761 18 15 18C10.0294 18 6 13.9706 6 9C6 8.72386 6.22386 8.5 6.5 8.5H7.5C8.05228 8.5 8.5 8.05228 8.5 7.5V4C8.5 3.44772 8.05228 3 7.5 3H5C4.17157 3 3.5 3.67157 3.5 4.5V5.5Z" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"></path></svg>`,
+  spark: `<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" color="currentColor"><path d="M12 3V6M12 18V21M5.6 5.6L7.7 7.7M16.3 16.3L18.4 18.4M3 12H6M18 12H21M5.6 18.4L7.7 16.3M16.3 7.7L18.4 5.6" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"></path><circle cx="12" cy="12" r="3.5" stroke="currentColor" stroke-width="1.5"></circle></svg>`,
+  more: `<svg xmlns="http://www.w3.org/2000/svg" width="23" height="23" viewBox="0 0 24 24" fill="none" color="currentColor"><path d="M12 13C12.5523 13 13 12.5523 13 12C13 11.4477 12.5523 11 12 11C11.4477 11 11 11.4477 11 12C11 12.5523 11.4477 13 12 13Z" stroke="currentColor" stroke-width="1.5"></path><path d="M12 6C12.5523 6 13 5.55228 13 5C13 4.44772 12.5523 4 12 4C11.4477 4 11 4.44772 11 5C11 5.55228 11.4477 6 12 6Z" stroke="currentColor" stroke-width="1.5"></path><path d="M12 20C12.5523 20 13 19.5523 13 19C13 18.4477 12.5523 18 12 18C11.4477 18 11 18.4477 11 19C11 19.5523 11.4477 20 12 20Z" stroke="currentColor" stroke-width="1.5"></path></svg>`,
+  assign: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" color="currentColor"><path d="M12 12C14.7614 12 17 9.76142 17 7C17 4.23858 14.7614 2 12 2C9.23858 2 7 4.23858 7 7C7 9.76142 9.23858 12 12 12Z" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"></path><path d="M16 21V19.5C16 17.567 14.433 16 12.5 16H11.5C9.567 16 8 17.567 8 19.5V21" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"></path><path d="M19 8V14M22 11H16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"></path></svg>`,
+  photo: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" color="currentColor"><path d="M12.6974 3.5H11.303C10.5884 3.5 10.2311 3.5 9.91067 3.612C9.71499 3.68039 9.53113 3.77879 9.36568 3.90367C9.09474 4.10816 8.89655 4.40544 8.50018 5C8.29717 5.30453 7.99794 5.75337 7.87867 5.87871C7.58314 6.18927 7.19563 6.39666 6.77329 6.47029C6.60284 6.5 6.41985 6.5 6.05387 6.5C5.07379 6.5 4.58376 6.5 4.18307 6.61342C3.18074 6.89716 2.39734 7.68055 2.1136 8.68289C2.00018 9.08357 2.00018 9.57361 2.00018 10.5537V14.5C2.00018 17.3284 2.00018 18.7426 2.87886 19.6213C3.75754 20.5 5.17176 20.5 8.00018 20.5H16.0002C18.8286 20.5 20.2428 20.5 21.1215 19.6213C22.0002 18.7426 22.0002 17.3284 22.0002 14.5V10.5537C22.0002 9.57361 22.0002 9.08357 21.8868 8.68289C21.603 7.68055 20.8196 6.89716 19.8173 6.61342C19.4166 6.5 18.9266 6.5 17.9465 6.5C17.5805 6.5 17.3975 6.5 17.2271 6.47029C16.8047 6.39666 16.4172 6.18927 16.1217 5.87871C16.0024 5.75336 15.7032 5.30451 15.5002 5C15.1038 4.40544 14.9056 4.10816 14.6347 3.90367C14.4692 3.77879 14.2854 3.68039 14.0897 3.612C13.7693 3.5 13.412 3.5 12.6974 3.5Z" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"></path><path d="M16 13C16 15.2091 14.2091 17 12 17C9.79086 17 8 15.2091 8 13C8 10.7909 9.79086 9 12 9C14.2091 9 16 10.7909 16 13Z" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"></path></svg>`,
+  note: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" color="currentColor"><path d="M16 2V6M8 2V6" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"></path><path d="M13 22H8C5.17157 22 3.75736 22 2.87868 21.1213C2 20.2426 2 18.8284 2 16V10C2 7.17157 2 5.75736 2.87868 4.87868C3.75736 4 5.17157 4 8 4H16C18.8284 4 20.2426 4 21.1213 4.87868C22 5.75736 22 7.17157 22 10V13" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"></path><path d="M16.5 22L22 16.5M22 16.5V20.5M22 16.5H18" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"></path></svg>`,
+  quick: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" color="currentColor"><path d="M13 3L4.5 13.5H11L10 21L19.5 9.5H13L13 3Z" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"></path></svg>`,
+  send: `<svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" color="currentColor"><path d="M12 19V5M12 5L6 11M12 5L18 11" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"></path></svg>`,
+  lock: `<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 24 24" fill="none" color="currentColor"><path d="M7 10V8C7 5.23858 9.23858 3 12 3C14.7614 3 17 5.23858 17 8V10" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"></path><path d="M5 10H19C20.1046 10 21 10.8954 21 12V19C21 20.1046 20.1046 21 19 21H5C3.89543 21 3 20.1046 3 19V12C3 10.8954 3.89543 10 5 10Z" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"></path></svg>`,
+  close: `<svg xmlns="http://www.w3.org/2000/svg" width="19" height="19" viewBox="0 0 24 24" fill="none" color="currentColor"><path d="M18 6L6 18M6 6L18 18" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"></path></svg>`,
+} as const;
+
+function inboxMessageBubble(opts: {
+  name: string;
+  body: string;
+  time?: string;
+  avatar?: string;
+  outgoing?: boolean;
+}) {
+  const { name, body, time, avatar, outgoing = false } = opts;
+  const initial = escapeHtml((name.trim()[0] || "?").toUpperCase());
+  const avatarHtml = avatar
+    ? `<img class="size-7 rounded-full object-cover workspace-avatar bg-subtle" alt="" src="${escapeHtml(avatar)}">`
+    : initial;
+  const bubbleTone = outgoing
+    ? "bg-[var(--ui-message-outgoing)] text-[color:var(--ui-on-message-outgoing)]"
+    : "bg-subtle text-foreground";
+  return `<div class="support-message-row flex items-start gap-2 ${outgoing ? "flex-row-reverse" : ""}">
+  <span class="mt-0.5 grid size-7 shrink-0 place-items-center rounded-full bg-surface-container text-sm text-foreground overflow-hidden">${avatarHtml}</span>
+  <div class="min-w-0 max-w-[85%] ${outgoing ? "text-right" : ""}">
+    <div class="mb-1 flex flex-wrap items-baseline gap-x-2 px-1 ${outgoing ? "justify-end" : ""}">
+      <span class="text-xs text-foreground">${escapeHtml(name)}</span>
+      ${time ? `<time class="text-xs text-text-500">${escapeHtml(time)}</time>` : ""}
+    </div>
+    <div data-message-reaction-wrap="true" class="relative w-fit max-w-full pb-0 ${outgoing ? "ms-auto" : ""}">
+      <div data-message-bubble="true" class="w-fit max-w-full rounded-2xl px-3 py-2 text-start ${outgoing ? "ms-auto " : ""}${bubbleTone}">${escapeHtml(body)}</div>
+      <div data-message-reactions="true" class="absolute bottom-0 flex gap-0.5 ${outgoing ? "end-1" : "start-1"}"></div>
+    </div>
+  </div>
+</div>`;
+}
+
+function inboxContactPaneHtml(name: string, avatar: string, preview: string) {
+  return `<aside class="workspace-contact-pane" aria-label="Customer details">
+  <header>
+    <h2>Customer details</h2>
+    <button type="button" class="md-icon-button md-state" aria-label="Close customer details">${ICON.close}</button>
+  </header>
+  <div class="workspace-contact-body space-y-4">
+    <div class="flex items-center gap-3">
+      <img class="size-12 rounded-full object-cover workspace-avatar bg-subtle shrink-0" alt="" src="${escapeHtml(avatar)}">
+      <div class="min-w-0">
+        <p class="truncate text-base text-foreground">${escapeHtml(name)}</p>
+        <p class="truncate text-sm text-text-500">Customer</p>
+      </div>
+    </div>
+    <section class="border-t border-line-soft pt-4">
+      <h3 class="mb-2 text-sm">This conversation</h3>
+      <dl>
+        <div>
+          <dt>Latest message</dt>
+          <dd>${escapeHtml(preview)}</dd>
+        </div>
+      </dl>
+    </section>
+  </div>
+</aside>`;
+}
+
+function inboxOpenThreadHtml(opts: {
+  name: string;
+  preview: string;
+  avatar: string;
+  badgeHtml: string;
+  timeLabel: string;
+  assigned: boolean;
+}) {
+  const { name, preview, avatar, badgeHtml, timeLabel, assigned } = opts;
+  const status = "Online";
+  const assignChip = assigned
+    ? ""
+    : `<div class="mb-2 flex justify-end">
+  <button type="button" data-inbox-assign class="inline-flex items-center gap-2 rounded-full bg-tertiary-container px-4 py-2 text-sm text-on-tertiary-container disabled:opacity-40">
+    ${ICON.assign}<span>Assign to me</span>
+  </button>
+</div>`;
+  const composerDisabled = assigned ? "" : "disabled";
+  return `<div class="md-thread-frame">
+  <div class="md-thread-header">
+    <button type="button" class="md-icon-button md-state" aria-label="Back to conversations">${ICON.back}</button>
+    <div class="min-w-0 flex-1">
+      <span class="flex min-w-0 items-center gap-3">
+        <button type="button" aria-label="Show customer details" aria-expanded="false" class="shrink-0 rounded-xl focus-visible:outline-2 focus-visible:outline-brand-primary">
+          <span class="relative inline-flex shrink-0">
+            <img class="size-10 rounded-full object-cover workspace-avatar bg-subtle" alt="" src="${escapeHtml(avatar)}">
+            ${badgeHtml}
+          </span>
+        </button>
+        <span class="min-w-0 flex-1">
+          <span class="block truncate text-base">${escapeHtml(name)}</span>
+          <span class="flex min-w-0 items-center gap-2 text-xs text-text-500">
+            <span aria-hidden="true" class="size-1.5 shrink-0 rounded-full bg-success"></span>
+            <span title="${status}" class="min-w-0 max-w-[60%] truncate">${status}</span>
+          </span>
+        </span>
+      </span>
+    </div>
+    <button type="button" aria-label="Voice call" title="Voice call" class="md-icon-button md-state md-thread-header-tool shrink-0">${ICON.call}</button>
+    <button type="button" aria-label="Smart Reply" aria-haspopup="dialog" class="md-icon-button md-state md-thread-header-tool">${ICON.spark}</button>
+    <button type="button" aria-label="Conversation actions" aria-haspopup="dialog" class="md-icon-button md-state self-start">${ICON.more}</button>
+  </div>
+  <div class="md-thread-body">
+    <div class="relative min-h-0 flex-1 flex flex-col">
+      <div data-inbox-messages class="flex-1 min-h-0 overflow-y-auto overscroll-contain space-y-3 py-3">
+        <div class="flex justify-center py-2"><span class="text-xs text-text-400">Today</span></div>
+        ${inboxMessageBubble({ name, body: preview, time: timeLabel, avatar })}
+      </div>
+    </div>
+  </div>
+  <div class="md-thread-composer pt-2 shrink-0">
+    ${assignChip}
+    <form data-inbox-composer>
+      <div class="assistant-input support-composer" data-waiting="false">
+        <div class="support-composer-surface bg-surface">
+          <textarea rows="1" aria-label="Message" ${composerDisabled} maxlength="6000" placeholder="Reply to this customer…" class="prompt-textarea min-w-0 bg-transparent outline-none"></textarea>
+          <div class="flex items-end justify-between gap-2 pt-1">
+            <div class="flex min-w-0 flex-wrap items-center gap-1">
+              <button type="button" ${composerDisabled} aria-label="Attach photo" title="Attach photo" class="size-7 rounded-full flex items-center justify-center text-text-500 hover:bg-subtle disabled:opacity-30">${ICON.photo}</button>
+              <button type="button" ${composerDisabled} aria-label="Internal note" aria-pressed="false" title="Internal note" class="flex h-7 w-7 items-center justify-center gap-1.5 rounded-full text-text-500 hover:bg-subtle disabled:opacity-30">${ICON.note}</button>
+              <button type="button" ${composerDisabled} aria-label="Quick messages" title="Quick messages" class="size-7 grid place-items-center rounded-full text-text-500 hover:bg-subtle disabled:opacity-30">${ICON.quick}</button>
+            </div>
+            <button type="submit" aria-label="Send message" ${composerDisabled} class="size-7 rounded-full bg-brand-primary text-on-primary shrink-0 flex items-center justify-center disabled:opacity-40">${ICON.send}</button>
+          </div>
+        </div>
+      </div>
+    </form>
+  </div>
+</div>`;
+}
+
+function inboxWaitingHtml() {
+  return `<div class="flex h-full min-h-0 flex-col">
+  <button type="button" class="self-start md-icon-button" aria-label="Back to conversations">${ICON.back}</button>
+  <div class="flex flex-1 flex-col items-center justify-center gap-3 text-center text-text-500">
+    ${ICON.lock}
+    <p>Waiting for permission</p>
+    <p class="max-w-xs text-sm">Accept this conversation to view its messages and customer details.</p>
+  </div>
+  <div class="flex gap-2 pt-3">
+    <button type="button" data-variant="primary" class="md-button min-w-0 flex-1 px-3!" data-inbox-accept><span class="relative z-10">Accept</span></button>
+    <button type="button" data-variant="light" class="md-button min-w-0 flex-1 px-3!" data-inbox-decline><span class="relative z-10">Decline</span></button>
+    <button type="button" data-variant="light" class="md-button min-w-0 flex-1 px-3!" data-inbox-busy><span class="relative z-10">Busy</span></button>
+  </div>
+</div>`;
+}
+
 function wireInboxConversations(root: HTMLElement) {
   const grid = root.querySelector<HTMLElement>(".md-inbox-grid");
   const thread = root.querySelector<HTMLElement>(".md-inbox-thread");
@@ -233,56 +391,137 @@ function wireInboxConversations(root: HTMLElement) {
 
   const emptyHtml = thread.innerHTML;
 
+  const closeDetails = () => {
+    grid.setAttribute("data-details-open", "false");
+    grid.querySelector(".workspace-contact-pane")?.remove();
+  };
+
+  const closeThread = () => {
+    grid.setAttribute("data-thread-open", "false");
+    closeDetails();
+    rows.forEach((row) => row.setAttribute("data-active", "false"));
+    thread.innerHTML = emptyHtml;
+  };
+
+  const bindThreadChrome = (opts: {
+    name: string;
+    preview: string;
+    avatar: string;
+  }) => {
+    const back = thread.querySelectorAll<HTMLButtonElement>('[aria-label="Back to conversations"]');
+    back.forEach((btn) => btn.addEventListener("click", closeThread));
+
+    const detailsBtn = thread.querySelector<HTMLButtonElement>('[aria-label="Show customer details"]');
+    detailsBtn?.addEventListener("click", () => {
+      const open = grid.getAttribute("data-details-open") === "true";
+      if (open) {
+        closeDetails();
+        detailsBtn.setAttribute("aria-expanded", "false");
+        return;
+      }
+      closeDetails();
+      grid.insertAdjacentHTML("beforeend", inboxContactPaneHtml(opts.name, opts.avatar, opts.preview));
+      grid.setAttribute("data-details-open", "true");
+      detailsBtn.setAttribute("aria-expanded", "true");
+      grid
+        .querySelector<HTMLButtonElement>('[aria-label="Close customer details"]')
+        ?.addEventListener("click", () => {
+          closeDetails();
+          detailsBtn.setAttribute("aria-expanded", "false");
+        });
+    });
+
+    const assignBtn = thread.querySelector<HTMLButtonElement>("[data-inbox-assign]");
+    assignBtn?.addEventListener("click", () => {
+      assignBtn.closest("div")?.remove();
+      thread.querySelectorAll<HTMLTextAreaElement | HTMLButtonElement>("textarea, button[type='submit'], [aria-label='Attach photo'], [aria-label='Internal note'], [aria-label='Quick messages']").forEach((el) => {
+        el.removeAttribute("disabled");
+      });
+    });
+
+    const form = thread.querySelector<HTMLFormElement>("[data-inbox-composer]");
+    const messages = thread.querySelector<HTMLElement>("[data-inbox-messages]");
+    form?.addEventListener("submit", (event) => {
+      event.preventDefault();
+      const textarea = form.querySelector<HTMLTextAreaElement>("textarea");
+      const value = textarea?.value.trim() || "";
+      if (!value || !messages || !textarea || textarea.disabled) return;
+      const now = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+      messages.insertAdjacentHTML(
+        "beforeend",
+        inboxMessageBubble({
+          name: "You",
+          body: value,
+          time: now,
+          outgoing: true,
+        }),
+      );
+      textarea.value = "";
+      messages.scrollTop = messages.scrollHeight;
+    });
+  };
+
+  const openThread = (btn: HTMLButtonElement, assigned: boolean) => {
+    rows.forEach((row) => row.setAttribute("data-active", "false"));
+    btn.setAttribute("data-active", "true");
+    grid.setAttribute("data-thread-open", "true");
+    closeDetails();
+
+    const name =
+      btn.querySelector(".text-foreground")?.textContent?.trim() || "Conversation";
+    const preview =
+      btn.querySelector(".text-text-500")?.textContent?.trim() || "No messages yet.";
+    const avatar =
+      btn.querySelector<HTMLImageElement>("img.workspace-avatar, img.rounded-full")?.src ||
+      `/api/avatar?name=${encodeURIComponent(name)}`;
+    const timeLabel =
+      btn.querySelector("time")?.textContent?.trim() ||
+      new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    const flag = btn.querySelector<HTMLElement>(
+      ".absolute.bottom-0.right-0.grid, .absolute.bottom-0.right-0.inline-flex",
+    );
+    const badgeHtml = flag
+      ? `<span class="absolute bottom-0 right-0 grid size-3.5 place-items-center overflow-hidden rounded-full bg-surface-container text-text-500 ring-2 ring-surface">${flag.innerHTML}</span>`
+      : "";
+
+    thread.innerHTML = inboxOpenThreadHtml({
+      name,
+      preview,
+      avatar,
+      badgeHtml,
+      timeLabel,
+      assigned,
+    });
+    bindThreadChrome({ name, preview, avatar });
+  };
+
   rows.forEach((btn) => {
     if (btn.dataset.wired === "inbox-row") return;
     btn.dataset.wired = "inbox-row";
     btn.addEventListener("click", () => {
+      const waiting =
+        !!btn.querySelector(".bg-warning-soft") ||
+        /waiting for your acceptance/i.test(btn.textContent || "");
+
       rows.forEach((row) => row.setAttribute("data-active", "false"));
       btn.setAttribute("data-active", "true");
       grid.setAttribute("data-thread-open", "true");
+      closeDetails();
 
-      const name =
-        btn.querySelector(".text-foreground")?.textContent?.trim() || "Conversation";
-      const preview =
-        btn.querySelector(".text-text-500")?.textContent?.trim() || "No messages yet.";
-      const avatar =
-        btn.querySelector<HTMLImageElement>("img.workspace-avatar, img.rounded-full")?.src ||
-        `/api/avatar?name=${encodeURIComponent(name)}`;
-      const badge =
-        btn.querySelector(".bg-warning-soft, .bg-primary-container, .bg-secondary-container, .bg-tertiary-container")
-          ?.textContent?.trim() || "";
+      if (waiting) {
+        thread.innerHTML = inboxWaitingHtml();
+        thread.querySelectorAll<HTMLButtonElement>('[aria-label="Back to conversations"]').forEach((el) =>
+          el.addEventListener("click", closeThread),
+        );
+        thread.querySelector<HTMLButtonElement>("[data-inbox-accept]")?.addEventListener("click", () => {
+          openThread(btn, true);
+        });
+        thread.querySelector<HTMLButtonElement>("[data-inbox-decline]")?.addEventListener("click", closeThread);
+        thread.querySelector<HTMLButtonElement>("[data-inbox-busy]")?.addEventListener("click", closeThread);
+        return;
+      }
 
-      thread.innerHTML = `
-<div class="flex h-full min-h-0 flex-col">
-  <div class="flex items-center gap-3 border-b border-line-soft pb-3">
-    <button type="button" aria-label="Back to conversations" class="md-icon-button md-state md:hidden shrink-0">
-      <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" color="currentColor"><path d="M15 6C15 6 9.00001 10.4189 9 12C8.99999 13.5812 15 18 15 18" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"></path></svg>
-    </button>
-    <img class="size-9 rounded-full object-cover workspace-avatar bg-subtle shrink-0" alt="" src="${escapeHtml(avatar)}">
-    <div class="min-w-0 flex-1">
-      <p class="truncate text-base text-foreground">${escapeHtml(name)}</p>
-      <p class="truncate text-sm text-text-500">${badge ? escapeHtml(badge) : "Open conversation"}</p>
-    </div>
-  </div>
-  <div class="md-scroll-region flex-1 min-h-0 py-4 space-y-3">
-    <div class="flex justify-start">
-      <div class="max-w-[85%] rounded-2xl bg-subtle px-3.5 py-2.5 text-sm text-foreground">${escapeHtml(preview)}</div>
-    </div>
-  </div>
-  <div class="border-t border-line-soft pt-3">
-    <div class="flex items-end gap-2 rounded-2xl bg-subtle px-3 py-2">
-      <textarea rows="1" placeholder="Write a reply" class="min-h-10 max-h-32 w-full resize-none bg-transparent text-sm text-foreground outline-none placeholder:text-text-400"></textarea>
-      <button type="button" class="md-button shrink-0" data-variant="primary"><span class="relative z-10">Send</span></button>
-    </div>
-  </div>
-</div>`;
-
-      const back = thread.querySelector<HTMLButtonElement>('[aria-label="Back to conversations"]');
-      back?.addEventListener("click", () => {
-        grid.setAttribute("data-thread-open", "false");
-        rows.forEach((row) => row.setAttribute("data-active", "false"));
-        thread.innerHTML = emptyHtml;
-      });
+      openThread(btn, true);
     });
   });
 }
