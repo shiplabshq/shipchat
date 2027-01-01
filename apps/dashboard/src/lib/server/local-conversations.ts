@@ -1,5 +1,5 @@
 import "server-only";
-import { NO_API } from "./session";
+import { NO_API } from "./no-api";
 import type { Conversation } from "@/components/support/inbox-context";
 
 const SAMPLE: Conversation[] = [

@@ -2,7 +2,8 @@ import "server-only";
 import { randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { NO_API, NO_API_DEPLOYMENT_INFO } from "./session";
+import { cookies } from "next/headers";
+import { NO_API, NO_API_DEPLOYMENT_INFO } from "./no-api";
 
 /**
  * Stands in for the API while DASHBOARD_NO_API=true (development only).
@@ -21,6 +22,7 @@ type Session = {
   createdAt: string; updatedAt: string; activeOrganizationId: string;
 };
 type Store = { accounts: Account[]; sessions: Session[] };
+type SessionData = { session: Session; user: User };
 
 const FILE = path.join(process.cwd(), "data", "local-accounts.json");
 const COOKIE = "shipchat.session_token";
@@ -45,11 +47,22 @@ const organization = (user: User) => ({
   id: `org_${user.id}`, name: `${user.name}'s workspace`, slug: `org-${user.id}`, logo: null, metadata: null, createdAt: user.createdAt,
 });
 
-function currentSession(req: Request, store: Store) {
-  const token = new RegExp(`(?:^|;\\s*)${COOKIE.replace(".", "\\.")}=([^;]+)`).exec(req.headers.get("cookie") ?? "")?.[1];
+function sessionForToken(store: Store, token: string | undefined): SessionData | null {
+  if (!token) return null;
   const session = store.sessions.find((s) => s.token === token && Date.parse(s.expiresAt) > Date.now());
   const user = session && store.accounts.find((a) => a.user.id === session.userId)?.user;
   return session && user ? { session, user } : null;
+}
+
+function currentSession(req: Request, store: Store) {
+  const token = new RegExp(`(?:^|;\\s*)${COOKIE.replace(".", "\\.")}=([^;]+)`).exec(req.headers.get("cookie") ?? "")?.[1];
+  return sessionForToken(store, token);
+}
+
+/** SSR session lookup — no HTTP hop when DASHBOARD_NO_API is on. */
+export async function getLocalSession(): Promise<SessionData | null> {
+  const token = (await cookies()).get(COOKIE)?.value;
+  return sessionForToken(load(), token);
 }
 
 function startSession(store: Store, user: User) {

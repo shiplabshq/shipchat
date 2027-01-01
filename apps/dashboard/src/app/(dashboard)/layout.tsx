@@ -2,7 +2,7 @@ import { reportCaughtError as observeCaughtError } from "@repo/core/diagnostics"
 import { redirect } from "next/navigation";
 import { headers } from "next/headers";
 import { authContinuationHref } from "@/lib/cloud-auth";
-import { getSession, getDeploymentInfoOrNull } from "@/lib/server/session";
+import { getSession, getDeploymentInfoOrNull, NO_API } from "@/lib/server/session";
 import { resolveRequestProductView } from "@/lib/server/product-view";
 import { ApiUnavailable } from "@/components/api-unavailable";
 import { DashboardShell } from "@/components/dashboard-shell";
@@ -14,6 +14,20 @@ import { DashboardProviders } from "./providers";
 import { serverApi, ServerApiError } from "@/lib/server/api";
 import { InstanceRecovery } from "@/components/instance/InstanceRecovery";
 import type { InstanceStatus } from "@/lib/api/instance";
+
+const NO_API_GITHUB = {
+  state: {
+    sources: {
+      openshipApp: { connected: false },
+      ghCli: { available: false },
+    },
+    primary: null,
+  },
+  accounts: [],
+  repos: [],
+  installUrl: null,
+  capabilities: null,
+};
 
 /**
  * Better Auth's organization plugin returns `{ data: Org[] }` from
@@ -99,8 +113,10 @@ export default async function DashboardLayout({ children }: { children: React.Re
   const destination = (await headers()).get("x-pathname-with-search");
   const session = await getSession();
   if (!session) {
-    const controller = await serverApi.get<InstanceStatus>("system/instance", { cache: "no-store" }).catch((diagnosticFailure) => { observeCaughtError(diagnosticFailure, "dashboard/app/(dashboard)/layout"); return null; });
-    if (controller && controller.role !== "active") return <InstanceRecovery initial={controller} />;
+    if (!NO_API) {
+      const controller = await serverApi.get<InstanceStatus>("system/instance", { cache: "no-store" }).catch((diagnosticFailure) => { observeCaughtError(diagnosticFailure, "dashboard/app/(dashboard)/layout"); return null; });
+      if (controller && controller.role !== "active") return <InstanceRecovery initial={controller} />;
+    }
     if (session === undefined) return <ApiUnavailable />;
     redirect(authContinuationHref("/login", destination));
   }
@@ -121,8 +137,11 @@ export default async function DashboardLayout({ children }: { children: React.Re
   // Other callers can keep using the cache.
   const deploymentInfo = await getDeploymentInfoOrNull({ skipCache: true });
   if (!deploymentInfo) {
-    const controller = await serverApi.get<InstanceStatus>("system/instance", { cache: "no-store" }).catch((diagnosticFailure) => { observeCaughtError(diagnosticFailure, "dashboard/app/(dashboard)/layout"); return null; });
-    return controller && controller.role !== "active" ? <InstanceRecovery initial={controller} /> : <ApiUnavailable />;
+    if (!NO_API) {
+      const controller = await serverApi.get<InstanceStatus>("system/instance", { cache: "no-store" }).catch((diagnosticFailure) => { observeCaughtError(diagnosticFailure, "dashboard/app/(dashboard)/layout"); return null; });
+      if (controller && controller.role !== "active") return <InstanceRecovery initial={controller} />;
+    }
+    return <ApiUnavailable />;
   }
 
   // Mid-flight migration gate. The DB is being cut over — rendering
@@ -161,7 +180,8 @@ export default async function DashboardLayout({ children }: { children: React.Re
   return (
     <DashboardProviders
       initialUser={session.user}
-      selfHosted={deploymentInfo.selfHosted}
+      // Without an API, skip Cloud/GitHub client probes that would 404.
+      selfHosted={deploymentInfo.selfHosted && !NO_API}
       deployMode={deploymentInfo.deployMode}
       isServerHost={deploymentInfo.isServerHost}
       hostControlEnabled={deploymentInfo.hostControlEnabled}
@@ -173,6 +193,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
       cloudApiUrl={deploymentInfo.cloudApiUrl}
       machineName={deploymentInfo.machineName}
       hostDomain={deploymentInfo.hostDomain}
+      initialGithubData={NO_API ? NO_API_GITHUB : undefined}
     >
       <div className="flex flex-col h-dvh">
         <InboxProvider initial={getLocalConversations()}><DashboardShell>{children}</DashboardShell></InboxProvider>

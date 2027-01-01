@@ -3,6 +3,9 @@ import "server-only";
 import { cache } from "react";
 import { serverApi, ServerApiError } from "./api";
 import type { AdvertisedAuthProvider } from "@/lib/auth-providers";
+import { NO_API, NO_API_DEPLOYMENT_INFO as NO_API_DEPLOYMENT_INFO_BASE } from "./no-api";
+
+export { NO_API } from "./no-api";
 
 /**
  * Session and user types returned by Better Auth's `/api/auth/get-session`.
@@ -78,8 +81,15 @@ export async function needsOrgSelection(
  * A null session means the user is signed out. An undefined result means
  * the API could not verify the session, e.g. during a container restart.
  * Neither grants access, but only a signed-out user should be sent to login.
+ *
+ * With DASHBOARD_NO_API, reads the local account store directly — no HTTP.
  */
 export const getSession = cache(async (): Promise<SessionData | null | undefined> => {
+  if (NO_API) {
+    const { getLocalSession } = await import("./local-api");
+    return getLocalSession();
+  }
+
   const MAX_RETRIES = 3;
   const RETRY_DELAY = 1000; // ms
 
@@ -161,20 +171,7 @@ export type DeploymentInfo = {
   migrationInProgress?: boolean;
 };
 
-/**
- * ShipChat change: with DASHBOARD_NO_API=true in development, the auth pages
- * render from these local settings and lib/server/local-api.ts handles sign-in.
- * Remove the flag from .env once an API is available.
- */
-export const NO_API = process.env.NODE_ENV !== "production" && process.env.DASHBOARD_NO_API === "true";
-export const NO_API_DEPLOYMENT_INFO: DeploymentInfo = {
-  selfHosted: true,
-  deployMode: "docker",
-  authMode: "local",
-  authProviders: ["google", "discord", "github"].map((id) => ({ id, kind: "social" })),
-  cloudAuthUrl: "",
-  cloudApiUrl: "",
-};
+export const NO_API_DEPLOYMENT_INFO: DeploymentInfo = NO_API_DEPLOYMENT_INFO_BASE;
 
 let _deploymentInfo: DeploymentInfo | null = null;
 let _deploymentInfoFetchedAt = 0;
