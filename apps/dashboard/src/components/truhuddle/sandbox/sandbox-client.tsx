@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { signOut } from "@/lib/auth-client";
 import { useInbox } from "@/components/support/inbox-context";
@@ -17,6 +17,11 @@ const STYLES = [
   "/styles/truhuddle/workspace.css",
   "/styles/truhuddle/fonts-shell.css",
 ] as const;
+
+/** Exact outer shell from the TruHuddle dump around md-application. */
+function wrapDumpViewport(innerHtml: string) {
+  return `<div class="h-full relative flex flex-col overflow-hidden"><div class="fixed inset-0 z-0" aria-hidden="true"></div><main data-page-scroll="true" class="relative z-20 grow h-full overflow-y-auto overflow-x-hidden" data-app-viewport="fixed"><main class="h-full min-h-0">${innerHtml}</main></main></div>`;
+}
 
 function readTheme(): "light" | "dark" {
   try {
@@ -42,31 +47,78 @@ function applyTheme(theme: "light" | "dark") {
   } catch {
     /* ignore */
   }
-  const darkBtn = document.querySelectorAll<HTMLButtonElement>(
-    '[aria-label="Switch to dark mode"], [aria-label="Switch to light mode"]',
-  );
-  darkBtn.forEach((btn) => {
-    btn.setAttribute(
-      "aria-label",
-      theme === "dark" ? "Switch to light mode" : "Switch to dark mode",
-    );
-    btn.setAttribute(
-      "title",
-      theme === "dark" ? "Switch to light mode" : "Switch to dark mode",
-    );
-    const label = btn.querySelector("span:last-child");
-    if (label) label.textContent = theme === "dark" ? "Light appearance" : "Dark appearance";
-  });
+  document
+    .querySelectorAll<HTMLButtonElement>(
+      '[aria-label="Switch to dark mode"], [aria-label="Switch to light mode"]',
+    )
+    .forEach((btn) => {
+      btn.setAttribute(
+        "aria-label",
+        theme === "dark" ? "Switch to light mode" : "Switch to dark mode",
+      );
+      btn.setAttribute(
+        "title",
+        theme === "dark" ? "Switch to light mode" : "Switch to dark mode",
+      );
+      const label = btn.querySelector("span:last-child");
+      if (label) label.textContent = theme === "dark" ? "Light appearance" : "Dark appearance";
+    });
 }
 
 function ensureStyles() {
   for (const href of STYLES) {
-    if (document.querySelector(`link[data-truhuddle-style="${href}"]`)) continue;
-    const link = document.createElement("link");
-    link.rel = "stylesheet";
-    link.href = href;
-    link.dataset.truhuddleStyle = href;
-    document.head.appendChild(link);
+    let link = document.querySelector<HTMLLinkElement>(`link[data-truhuddle-style="${href}"]`);
+    if (!link) {
+      link = document.createElement("link");
+      link.rel = "stylesheet";
+      link.href = href;
+      link.dataset.truhuddleStyle = href;
+      document.head.appendChild(link);
+    } else {
+      // Keep dump CSS after OpenShip bundles so md-rail rules win.
+      document.head.appendChild(link);
+    }
+  }
+
+  if (!document.getElementById("truhuddle-rail-fix")) {
+    const style = document.createElement("style");
+    style.id = "truhuddle-rail-fix";
+    style.textContent = `
+html[data-design-system="truhuddle"] #truhuddle-sandbox-root,
+html[data-design-system="truhuddle"] #truhuddle-sandbox-root > .h-full,
+html[data-design-system="truhuddle"] #truhuddle-sandbox-root [data-page-scroll],
+html[data-design-system="truhuddle"] #truhuddle-sandbox-root .md-application,
+html[data-design-system="truhuddle"] #truhuddle-sandbox-root .md-app-shell {
+  height: 100%;
+  min-height: 0;
+}
+html[data-design-system="truhuddle"] #truhuddle-sandbox-root [data-page-scroll][data-app-viewport="fixed"] {
+  overflow: hidden !important;
+}
+@media (min-width: 768px) {
+  html[data-design-system="truhuddle"] aside.md-rail {
+    display: flex !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+    position: fixed !important;
+    inset-block: var(--md-notice-height, 0) 0 !important;
+    inset-inline-start: 0 !important;
+    width: var(--md-layout-rail-current, var(--md-layout-drawer, 224px)) !important;
+    z-index: 45 !important;
+    background: var(--ui-canvas) !important;
+    flex-direction: column !important;
+  }
+  html[data-design-system="truhuddle"] .md-app-shell {
+    padding-inline-start: var(--md-layout-rail-current, var(--md-layout-drawer, 224px)) !important;
+  }
+}
+@media (max-width: 767px) {
+  html[data-design-system="truhuddle"] .workspace-mobile-bar {
+    display: flex !important;
+  }
+}
+`;
+    document.head.appendChild(style);
   }
 }
 
@@ -97,6 +149,8 @@ function wireRailCollapse(root: HTMLElement) {
     btn.setAttribute("aria-expanded", expanded ? "false" : "true");
     btn.setAttribute("aria-label", expanded ? "Expand navigation" : "Collapse navigation");
     btn.setAttribute("title", expanded ? "Expand navigation" : "Collapse navigation");
+    const label = btn.querySelector("span:last-child");
+    if (label) label.textContent = expanded ? "Expand sidebar" : "Collapse sidebar";
   });
 }
 
@@ -138,7 +192,9 @@ function isAccountButton(btn: HTMLButtonElement) {
   const text = btn.textContent?.replace(/\s+/g, " ").trim() || "";
   if (text.includes("Your account")) return true;
   const label = btn.getAttribute("aria-label") || "";
-  return Boolean(label && btn.querySelector("img.rounded-lg, img.size-6") && text.toLowerCase().includes("account"));
+  return Boolean(
+    label && btn.querySelector("img.rounded-lg, img.size-6") && text.toLowerCase().includes("account"),
+  );
 }
 
 function wireOverlayTriggers(
@@ -175,7 +231,6 @@ function wireOverlayTriggers(
     });
   });
 
-  // Overview “AI Assistant” tile is a plain button without a stable aria-label.
   root.querySelectorAll<HTMLButtonElement>("button").forEach((btn) => {
     const text = btn.textContent?.replace(/\s+/g, " ").trim() || "";
     if (!text.startsWith("AI") || !text.includes("Assistant")) return;
@@ -216,6 +271,8 @@ export function TruHuddleSandboxClient({ html }: Props) {
   const { muted, toggleMuted, unread } = useInbox();
   const [overlay, setOverlay] = useState<SandboxOverlay>(null);
   const [railHtml, setRailHtml] = useState("");
+  const dumpHtml = useMemo(() => wrapDumpViewport(html), [html]);
+
   const openOverlay = useCallback((kind: Exclude<SandboxOverlay, null>) => {
     if (kind === "navigation" && hostRef.current) {
       setRailHtml(readRailHtml(hostRef.current));
@@ -255,6 +312,12 @@ export function TruHuddleSandboxClient({ html }: Props) {
     const host = hostRef.current;
     if (!host) return;
 
+    // Mirror TruHuddle shell JS: pin the dump viewport.
+    host.querySelectorAll<HTMLElement>("[data-page-scroll]").forEach((el) => {
+      el.setAttribute("data-app-viewport", "fixed");
+      el.scrollTop = 0;
+    });
+
     wireTheme(host);
     wireRailCollapse(host);
     wireLogout(host);
@@ -262,7 +325,6 @@ export function TruHuddleSandboxClient({ html }: Props) {
     wireOverlayTriggers(host, openOverlay);
     setRailHtml(readRailHtml(host));
 
-    // Keep notification dots in sync with local unread count.
     host.querySelectorAll('[aria-label="Notifications"]').forEach((btn) => {
       const dot = btn.querySelector(".bg-brand-primary, .absolute.top-2.right-2");
       if (!(dot instanceof HTMLElement)) return;
@@ -293,7 +355,7 @@ export function TruHuddleSandboxClient({ html }: Props) {
       doc.className = prev.className;
       body.className = prev.bodyClassName;
     };
-  }, [html, router, muted, toggleMuted, unread, openOverlay]);
+  }, [dumpHtml, router, muted, toggleMuted, unread, openOverlay]);
 
   useEffect(() => {
     const host = hostRef.current;
@@ -309,7 +371,7 @@ export function TruHuddleSandboxClient({ html }: Props) {
         ref={hostRef}
         id="truhuddle-sandbox-root"
         className="h-full min-h-0 overflow-hidden bg-canvas"
-        dangerouslySetInnerHTML={{ __html: html }}
+        dangerouslySetInnerHTML={{ __html: dumpHtml }}
       />
       <TruHuddleSandboxOverlays
         open={overlay}

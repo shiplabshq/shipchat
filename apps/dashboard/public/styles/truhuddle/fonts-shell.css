@@ -32,15 +32,57 @@ html[data-design-system="truhuddle"] .landing-hero {
   padding-block: unset;
 }
 
-/* Keep the fixed rail painted on desktop even if a parent clip fights it. */
+/* Dump viewport + rail — keep after OpenShip Tailwind so the sidebar actually paints. */
+html[data-design-system="truhuddle"] #truhuddle-sandbox-root,
+html[data-design-system="truhuddle"] #truhuddle-sandbox-root > .h-full,
+html[data-design-system="truhuddle"] #truhuddle-sandbox-root [data-page-scroll],
+html[data-design-system="truhuddle"] #truhuddle-sandbox-root .md-application,
+html[data-design-system="truhuddle"] #truhuddle-sandbox-root .md-app-shell {
+  height: 100%;
+  min-height: 0;
+}
+
+html[data-design-system="truhuddle"] #truhuddle-sandbox-root [data-page-scroll][data-app-viewport="fixed"] {
+  overflow: hidden !important;
+}
+
 @media (min-width: 768px) {
-  html[data-design-system="truhuddle"] .md-rail {
+  html[data-design-system="truhuddle"] aside.md-rail {
     display: flex !important;
-    visibility: visible;
+    visibility: visible !important;
+    opacity: 1 !important;
+    position: fixed !important;
+    inset-block: var(--md-notice-height, 0) 0 !important;
+    inset-inline-start: 0 !important;
+    width: var(--md-layout-rail-current, var(--md-layout-drawer, 224px)) !important;
+    z-index: 45 !important;
+    background: var(--ui-canvas) !important;
+    flex-direction: column !important;
+    overflow-y: auto !important;
+  }
+
+  html[data-design-system="truhuddle"] .md-app-shell[data-rail-expanded="true"] {
+    --md-layout-rail-current: var(--md-layout-drawer, 224px);
+    padding-inline-start: var(--md-layout-rail-current) !important;
+  }
+
+  html[data-design-system="truhuddle"] .md-app-shell[data-rail-expanded="false"] {
+    --md-layout-rail-current: var(--md-layout-rail, 64px);
+    padding-inline-start: var(--md-layout-rail-current) !important;
   }
 }
 
-/* Mobile drawer hosts a clone of the rail contents — expand labeled rows. */
+@media (max-width: 767px) {
+  html[data-design-system="truhuddle"] .workspace-mobile-bar {
+    display: flex !important;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 4px 8px;
+  }
+}
+
 html[data-design-system="truhuddle"] .md-navigation-drawer {
   gap: 16px;
 }
@@ -56,8 +98,7 @@ html[data-design-system="truhuddle"] .md-navigation-drawer .workspace-secondary 
   padding-inline: 10px;
 }
 
-html[data-design-system="truhuddle"] #truhuddle-sandbox-root,
-html[data-design-system="truhuddle"] #truhuddle-sandbox-root > .md-application {
-  height: 100%;
-  min-height: 0;
+html[data-design-system="truhuddle"] .md-navigation-drawer .md-rail-nav {
+  align-items: stretch;
+  width: 100%;
 }

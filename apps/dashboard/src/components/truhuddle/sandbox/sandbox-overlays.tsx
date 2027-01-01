@@ -494,9 +494,28 @@ function NavigationDrawer({
   const hostRef = useRef<HTMLDivElement>(null);
   useEscape(onClose);
 
+  // Close mobile drawer when the viewport jumps back to desktop — same as TruHuddle JS.
+  useEffect(() => {
+    const media = window.matchMedia("(min-width: 768px)");
+    const onChange = () => {
+      if (media.matches) onClose();
+    };
+    onChange();
+    media.addEventListener("change", onChange);
+    return () => media.removeEventListener("change", onChange);
+  }, [onClose]);
+
   useEffect(() => {
     const host = hostRef.current;
     if (!host) return;
+
+    // Dump JS renders labeled nav inside the drawer.
+    host.querySelectorAll(".md-rail-nav").forEach((nav) => {
+      nav.classList.add("md-rail-labeled");
+    });
+    host.querySelectorAll(".workspace-secondary > span, .md-workspace-name").forEach((el) => {
+      if (el instanceof HTMLElement) el.style.display = "";
+    });
 
     const onClick = (event: MouseEvent) => {
       const target = event.target as HTMLElement | null;
@@ -519,7 +538,13 @@ function NavigationDrawer({
       const label = button.getAttribute("aria-label") || "";
       const text = button.textContent?.replace(/\s+/g, " ").trim() || "";
 
-      if (label === "Open navigation" || label === "Collapse navigation" || label === "Expand navigation") {
+      if (
+        label === "Open navigation" ||
+        label === "Collapse navigation" ||
+        label === "Expand navigation" ||
+        label === "Close" ||
+        label === "Close Navigation"
+      ) {
         event.preventDefault();
         onClose();
         return;
@@ -529,7 +554,6 @@ function NavigationDrawer({
         event.preventDefault();
         event.stopPropagation();
         onClose();
-        // Let the drawer unmount before opening the next overlay.
         window.setTimeout(() => onOpenOverlay?.(kind), 0);
       };
 
@@ -566,7 +590,10 @@ function NavigationDrawer({
         })();
         return;
       }
-      if (text.includes("Your account") || (label && label !== "Log out" && button.querySelector("img") && text.toLowerCase().includes("account"))) {
+      if (
+        text.includes("Your account") ||
+        (label && label !== "Log out" && button.querySelector("img") && text.toLowerCase().includes("account"))
+      ) {
         openKind("account");
         return;
       }
@@ -576,23 +603,41 @@ function NavigationDrawer({
     return () => host.removeEventListener("click", onClick);
   }, [onClose, onOpenOverlay, router, railHtml]);
 
+  // TruHuddle dialog: placement="start" → md-navigation-drawer (from dump JS).
   return (
-    <div className="pointer-events-auto fixed inset-0 z-[135]">
+    <div className="pointer-events-auto fixed inset-0 z-[140] flex items-stretch justify-start">
       <button
         type="button"
         tabIndex={-1}
-        aria-label="Close navigation"
+        aria-label="Close Navigation"
         className="absolute inset-0 bg-black/40"
         onClick={onClose}
       />
       <div
         ref={hostRef}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
-        aria-label="Primary navigation"
-        className="md-navigation-drawer md-popup absolute inset-y-0 start-0 z-[136] overflow-y-auto bg-canvas px-3 text-foreground shadow-xl"
-        dangerouslySetInnerHTML={{ __html: railHtml }}
-      />
+        aria-label="Navigation"
+        className="md-navigation-drawer md-popup relative z-[141] w-full overflow-y-auto bg-surface-container-high p-5 text-foreground outline-none sm:p-6"
+        style={{ fontFamily: "var(--theme-body, var(--font-league-spartan))" }}
+      >
+        <div className="mb-5 flex items-center justify-between gap-2">
+          <h2 className="min-w-0 flex-1 text-xl font-light tracking-tight text-foreground">Navigation</h2>
+          <button
+            type="button"
+            aria-label="Close"
+            onClick={onClose}
+            className="grid size-11 shrink-0 place-items-center rounded-full text-text-400 focus-visible:outline-2 focus-visible:outline-current"
+          >
+            <CloseIcon size={22} />
+          </button>
+        </div>
+        <div
+          className="flex min-h-0 flex-1 flex-col gap-4"
+          dangerouslySetInnerHTML={{ __html: railHtml }}
+        />
+      </div>
     </div>
   );
 }
