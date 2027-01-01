@@ -382,6 +382,208 @@ function wireContacts(
   (root as HTMLElement & { __syncContacts?: () => void }).__syncContacts = sync;
 }
 
+const SETTINGS_NAME_RE = /^[A-Za-z]{3,}$/;
+
+const SETTINGS_MEMBERS_HTML = `<div class="md-pinned-card md-scroll-panel flex flex-col gap-6 rounded-2xl p-6 bg-surface w-full" data-settings-panel="members"><div class="flex items-start justify-between gap-4 flex-wrap"><div><h2 class="text-foreground text-xl mb-1 tracking-tight">Team members</h2><p class="text-base text-text-500">People with access to Northstar Studio.</p></div><button type="button" data-variant="primary" class="md-button px-3! text-sm"><span class="relative z-10 inline-flex items-center justify-center gap-2">Invite member</span></button></div><div class="md-lined-list"><div class="flex items-center justify-between gap-3 py-2.5 px-1"><div class="flex items-center gap-3 min-w-0"><img class="size-9 rounded-full object-cover shrink-0" alt="" src="/assets/sandbox/amara.webp"><div class="min-w-0"><p class="text-base text-foreground truncate">Amara Johnson</p><p class="text-sm text-text-500 truncate">empiretech@duck.com</p></div></div><span class="text-sm text-text-500 capitalize shrink-0">owner</span></div><div class="flex items-center justify-between gap-3 py-2.5 px-1"><div class="flex items-center gap-3 min-w-0"><img class="size-9 rounded-full object-cover shrink-0" alt="" src="/assets/sandbox/noah.webp"><div class="min-w-0"><p class="text-base text-foreground truncate">Noah Okonkwo</p><p class="text-sm text-text-500 truncate">noah@northstar.studio</p></div></div><span class="text-sm text-text-500 capitalize shrink-0">admin</span></div><div class="flex items-center justify-between gap-3 py-2.5 px-1"><div class="flex items-center gap-3 min-w-0"><img class="size-9 rounded-full object-cover shrink-0" alt="" src="/assets/sandbox/hana.webp"><div class="min-w-0"><p class="text-base text-foreground truncate">Hana Reyes</p><p class="text-sm text-text-500 truncate">hana@northstar.studio</p></div></div><span class="text-sm text-text-500 capitalize shrink-0">member</span></div></div></div>`;
+
+const SETTINGS_ORG_HTML = `<div class="md-pinned-card md-scroll-panel flex flex-col gap-8 rounded-2xl p-6 bg-surface w-full" data-settings-panel="organization"><div><h2 class="text-foreground text-xl mb-1 tracking-tight">Organization</h2><p class="text-base text-text-500">Workspace name and public details for Northstar Studio.</p></div><form class="flex flex-1 flex-col gap-6 w-full max-w-5xl" autocomplete="off" data-settings-org-form="1"><div class="space-y-2 w-full max-w-xl"><label class="text-base text-text-500 block">Workspace name</label><input placeholder="Workspace name" autocomplete="off" spellcheck="false" class="w-full px-2 py-3 text-base bg-transparent border-b border-line text-foreground transition-all outline-none focus:border-brand-primary" type="text" value="Northstar Studio"></div><div class="space-y-2 w-full max-w-xl"><label class="text-base text-text-500 block">Support email</label><input placeholder="support@company.com" autocomplete="off" spellcheck="false" class="w-full px-2 py-3 text-base bg-transparent border-b border-line text-foreground transition-all outline-none focus:border-brand-primary" type="email" value="hello@northstar.studio"></div><div class="pt-4"><button type="submit" data-variant="primary" class="md-button px-3! text-sm"><span class="relative z-10 inline-flex items-center justify-center gap-2">Save organization</span></button></div></form></div>`;
+
+function wireSettings(root: HTMLElement) {
+  const settingsRoot = root.querySelector<HTMLElement>('[data-settings="true"]');
+  if (!settingsRoot) return;
+
+  const page = settingsRoot.querySelector<HTMLElement>(".workspace-page .md-scroll-page") ||
+    settingsRoot.querySelector<HTMLElement>(".md-scroll-page");
+  const tablist = settingsRoot.querySelector<HTMLElement>('.md-page-tabs [role="tablist"]');
+  const profilePanel = settingsRoot.querySelector<HTMLElement>(".md-pinned-card");
+  if (!page || !tablist || !profilePanel) return;
+
+  if (!profilePanel.dataset.settingsPanel) {
+    profilePanel.dataset.settingsPanel = "profile";
+  }
+
+  const captureProfileHtml = (panel: HTMLElement) => {
+    const clone = panel.cloneNode(true) as HTMLElement;
+    clone.querySelectorAll<HTMLElement>("[data-wired]").forEach((el) => {
+      delete el.dataset.wired;
+    });
+    delete clone.dataset.wired;
+    return clone.outerHTML;
+  };
+
+  let profileHtml = captureProfileHtml(profilePanel);
+  let activeTab = "Profile";
+
+  const setTabState = (label: string) => {
+    tablist.querySelectorAll<HTMLButtonElement>('[role="tab"]').forEach((tab) => {
+      const selected = (tab.textContent || "").trim() === label;
+      tab.setAttribute("aria-selected", selected ? "true" : "false");
+      tab.tabIndex = selected ? 0 : -1;
+    });
+  };
+
+  const showPanel = (label: string) => {
+    activeTab = label;
+    setTabState(label);
+    const current = page.querySelector<HTMLElement>(".md-pinned-card");
+    if (!current) return;
+
+    if (label === "Profile") {
+      current.outerHTML = profileHtml;
+      const next = page.querySelector<HTMLElement>('.md-pinned-card[data-settings-panel="profile"]');
+      if (next) wireProfileForm(next);
+      return;
+    }
+
+    if (label === "Members") {
+      if (current.dataset.settingsPanel === "profile") profileHtml = captureProfileHtml(current);
+      current.outerHTML = SETTINGS_MEMBERS_HTML;
+      return;
+    }
+
+    if (label === "Organization") {
+      if (current.dataset.settingsPanel === "profile") profileHtml = captureProfileHtml(current);
+      current.outerHTML = SETTINGS_ORG_HTML;
+      const orgForm = page.querySelector<HTMLFormElement>("[data-settings-org-form]");
+      if (orgForm && orgForm.dataset.wired !== "1") {
+        orgForm.dataset.wired = "1";
+        orgForm.addEventListener("submit", (event) => {
+          event.preventDefault();
+          const btn = orgForm.querySelector<HTMLButtonElement>('button[type="submit"]');
+          if (!btn) return;
+          const labelEl = btn.querySelector(".inline-flex") || btn;
+          const prev = labelEl.textContent;
+          labelEl.textContent = "Saved";
+          window.setTimeout(() => {
+            labelEl.textContent = prev || "Save organization";
+          }, 1200);
+        });
+      }
+    }
+  };
+
+  const wireProfileForm = (panel: HTMLElement) => {
+    const form = panel.querySelector<HTMLFormElement>("form");
+    if (!form) return;
+
+    const first = form.querySelector<HTMLInputElement>('input[placeholder="First name"]');
+    const last = form.querySelector<HTMLInputElement>('input[placeholder="Last name"]');
+    const title = form.querySelector<HTMLInputElement>('input[placeholder^="e.g."]');
+    const about = form.querySelector<HTMLTextAreaElement>("textarea");
+    const submit = form.querySelector<HTMLButtonElement>('button[type="submit"]');
+    const deleteBtn = Array.from(form.querySelectorAll<HTMLButtonElement>("button")).find((btn) =>
+      (btn.textContent || "").includes("Delete account"),
+    );
+    const avatarWrap = panel.querySelector<HTMLElement>(".relative.group.cursor-pointer");
+    const fileInput = panel.querySelector<HTMLInputElement>('input[type="file"]');
+    const avatarImg = panel.querySelector<HTMLImageElement>('img[alt="Member"]');
+
+    const baseline = {
+      first: first?.value ?? "",
+      last: last?.value ?? "",
+      title: title?.value ?? "",
+      about: about?.value ?? "",
+    };
+
+    const syncSubmit = () => {
+      if (!submit || !first || !last) return;
+      const firstOk = SETTINGS_NAME_RE.test(first.value.trim());
+      const lastOk = SETTINGS_NAME_RE.test(last.value.trim());
+      const dirty =
+        first.value !== baseline.first ||
+        last.value !== baseline.last ||
+        (title?.value ?? "") !== baseline.title ||
+        (about?.value ?? "") !== baseline.about;
+      submit.disabled = !(dirty && firstOk && lastOk);
+    };
+
+    if (form.dataset.wired !== "1") {
+      form.dataset.wired = "1";
+      form.addEventListener("input", syncSubmit);
+      form.addEventListener("change", syncSubmit);
+      form.addEventListener("submit", (event) => {
+        event.preventDefault();
+        if (!submit || submit.disabled || !first || !last) return;
+        baseline.first = first.value.trim();
+        baseline.last = last.value.trim();
+        baseline.title = title?.value ?? "";
+        baseline.about = about?.value ?? "";
+        first.value = baseline.first;
+        last.value = baseline.last;
+        const labelEl = submit.querySelector(".inline-flex") || submit;
+        const prev = labelEl.textContent;
+        labelEl.textContent = "Updated";
+        submit.disabled = true;
+        window.setTimeout(() => {
+          labelEl.textContent = prev || "Update Identity";
+          syncSubmit();
+        }, 1200);
+        profileHtml = captureProfileHtml(panel);
+      });
+    }
+
+    if (deleteBtn && deleteBtn.dataset.wired !== "1") {
+      deleteBtn.dataset.wired = "1";
+      deleteBtn.addEventListener("click", (event) => {
+        event.preventDefault();
+        const ok = window.confirm(
+          "Delete this account? You will be signed out of the sandbox.",
+        );
+        if (!ok) return;
+        void (async () => {
+          try {
+            await signOut();
+          } catch {
+            /* still leave */
+          }
+          window.location.href = "/auth";
+        })();
+      });
+    }
+
+    if (avatarWrap && fileInput && avatarWrap.dataset.wired !== "1") {
+      avatarWrap.dataset.wired = "1";
+      avatarWrap.addEventListener("click", () => fileInput.click());
+      fileInput.addEventListener("change", () => {
+        const file = fileInput.files?.[0];
+        if (!file || !avatarImg) return;
+        const url = URL.createObjectURL(file);
+        avatarImg.src = url;
+        profileHtml = captureProfileHtml(panel);
+        syncSubmit();
+      });
+    }
+
+    syncSubmit();
+  };
+
+  tablist.querySelectorAll<HTMLButtonElement>('[role="tab"]').forEach((tab) => {
+    if (tab.dataset.wired === "1") return;
+    tab.dataset.wired = "1";
+    tab.addEventListener("click", (event) => {
+      event.preventDefault();
+      const label = (tab.textContent || "").trim();
+      if (!label || label === activeTab) return;
+      showPanel(label);
+    });
+  });
+
+  // Highlight left settings nav for /settings vs ?tab=*
+  const path = `${window.location.pathname}${window.location.search}`;
+  settingsRoot.querySelectorAll<HTMLAnchorElement>("a.workspace-setting-link").forEach((link) => {
+    const href = link.getAttribute("href") || "";
+    const current =
+      href === "/settings"
+        ? path === "/settings" || path === "/settings?"
+        : path === href || path.startsWith(`${href}&`);
+    if (current) link.setAttribute("aria-current", "page");
+    else link.removeAttribute("aria-current");
+  });
+
+  wireProfileForm(profilePanel);
+  setTabState("Profile");
+}
+
 function wireOverlayTriggers(
   root: HTMLElement,
   openOverlay: (kind: Exclude<SandboxOverlay, null>) => void,
@@ -570,6 +772,7 @@ export function TruHuddleSandboxClient({ html }: Props) {
     wireOverlayTriggers(host, openOverlay);
     wireInboxConversations(host);
     wireContacts(host, openOverlay, setContacts, setContactDeleteTarget);
+    wireSettings(host);
     setRailHtml(readRailHtml(host));
 
     host.querySelectorAll('[aria-label="Notifications"]').forEach((btn) => {

@@ -12,7 +12,7 @@ import { useBrandName, useI18n } from "./i18n-provider";
 import { SidebarLayoutProvider } from "@/context/SidebarLayoutContext";
 
 /** TruHuddle pages ship their own md-rail — skip the shipchat shell chrome. */
-const TRUHUDDLE_SHELL_PATHS = new Set(["/", "/inbox", "/contacts", "/workspace"]);
+const TRUHUDDLE_SHELL_PATHS = new Set(["/", "/inbox", "/contacts", "/workspace", "/settings"]);
 
 /** Keep the page usable on phones; navigation opens above it, without taking its width. */
 export function DashboardShell({ children }: { children: React.ReactNode }) {
