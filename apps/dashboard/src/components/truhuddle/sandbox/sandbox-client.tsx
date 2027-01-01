@@ -420,6 +420,298 @@ function wireWorkspaceSettingsNav(settingsRoot: HTMLElement) {
   });
 }
 
+const WIDGET_CHEVRON = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" color="currentColor" class="text-text-400 shrink-0" data-icon-style="stroke-rounded"><path d="M9.00005 6C9.00005 6 15 10.4189 15 12C15 13.5812 9 18 9 18" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"></path></svg>`;
+
+const WIDGET_FOOTER_HTML = `<div class="flex w-full flex-col gap-2 pt-2" data-widget-footer="1"><button type="button" data-variant="outline" class="md-button w-full" data-widget-action="analyze"><span class="relative z-10 inline-flex items-center justify-center gap-2">Analyze widget</span></button><button type="button" data-variant="primary" class="md-button w-full" data-widget-action="save"><span class="relative z-10 inline-flex items-center justify-center gap-2">Save Changes</span></button></div>`;
+
+function widgetSwitchRow(title: string, subtitle: string, checked: boolean) {
+  return `<div class="flex items-center justify-between gap-4 py-2"><div class="flex flex-col min-w-0"><div class="flex flex-wrap items-center gap-x-2 gap-y-1"><span class="text-base text-foreground tracking-tight">${title}</span></div><span class="text-base text-text-500">${subtitle}</span></div><button type="button" role="switch" aria-label="${title}" aria-checked="${checked ? "true" : "false"}" class="md-switch" data-widget-switch="1"><span class="md-switch-thumb"></span></button></div>`;
+}
+
+function widgetSettingsRow(title: string, subtitle: string, action: string) {
+  return `<button type="button" class="md-settings-row md-state" data-widget-action="${action}"><span class="min-w-0 flex-1"><span class="block truncate text-base text-foreground">${title}</span><span class="block truncate text-sm text-text-500 mt-0.5">${subtitle}</span></span>${WIDGET_CHEVRON}</button>`;
+}
+
+const WIDGET_FEATURES_HTML = `<div class="md-pinned-card md-scroll-panel flex flex-col gap-8 animate-in rounded-2xl p-4 sm:p-6 bg-surface fade-in duration-300" data-widget-panel="features"><div class="flex flex-col gap-2">${[
+  widgetSwitchRow("Enable customer chat", "Show your support widget on connected websites and apps. Turning it off hides the widget.", true),
+  widgetSwitchRow("Show floating launcher", "Turn off to open the widget from your own button.", true),
+  widgetSwitchRow("Launcher notification badge", "Show the unread message count. Customers can also turn it off in their widget profile.", true),
+  widgetSwitchRow("Abuse protection", "Temporarily pause unusually high, sustained AI or call request activity for up to 60 minutes.", true),
+  widgetSwitchRow("Automatic assigning", "Assign new human conversations to an available teammate automatically.", false),
+  widgetSwitchRow("Always Online", "Show your team as available in the widget. Call routing stays the same.", false),
+  widgetSwitchRow("Show AI badge", "Label messages written by an AI agent.", true),
+  widgetSwitchRow("Open directly to a new message", "Start with the message composer when a customer first opens the widget.", false),
+  widgetSwitchRow("Image Attachments", "Let customers and teammates share images. Uses workspace storage.", true),
+  widgetSwitchRow("Voice Notes", "Allow microphone recordings in conversations.", true),
+  widgetSwitchRow("Preview images in chat", "Show images inline. Turn this off to load images only when someone opens them.", true),
+  widgetSwitchRow("Allow customer calls", "Let customers start calls during working hours.", true),
+  widgetSwitchRow("Widget on the Right", "On places the widget on the right. Off places it on the left.", true),
+  widgetSwitchRow("AI Agent by Default", "Start with your AI agent, then hand over to a teammate when needed.", false),
+  widgetSwitchRow("Powered by TruHuddle", "Show the TruHuddle credit at the bottom of the widget.", true),
+].join("")}</div>${WIDGET_FOOTER_HTML}</div>`;
+
+const WIDGET_CONFIGURATIONS_HTML = `<div class="md-pinned-card md-scroll-panel flex flex-col gap-8 animate-in rounded-2xl p-4 sm:p-6 bg-surface fade-in duration-300" data-widget-panel="configurations"><div class="space-y-6"><p class="text-base text-foreground">Widget Integration</p><div class="space-y-2 flex-1 w-full"><label class="text-base text-text-500 block" for="widget-app-id">App ID</label><input id="widget-app-id" autocomplete="off" spellcheck="false" class="w-full px-2 py-3 text-base bg-transparent border-b border-line text-foreground transition-all outline-none focus:border-brand-primary disabled:opacity-50" type="text" value="ns_live_northstar_demo" disabled=""></div><p class="text-base text-text-500">Install your widget from Developer. Server credentials stay on your backend.</p></div><div class="flex flex-col gap-2">${widgetSettingsRow("Integration &amp; Security", "Allowed websites, app identifiers and verified access.", "security")}${widgetSettingsRow("Availability", "Time zone, working days and opening hours.", "availability")}${widgetSettingsRow("Workspace activity", "Review workspace changes and team activity.", "activity")}${widgetSettingsRow("Chat preferences", "Control incoming previews and message sounds on this browser.", "chat-preferences")}</div>${WIDGET_FOOTER_HTML}</div>`;
+
+function wireWidgetSettings(root: HTMLElement) {
+  const settingsRoot = root.querySelector<HTMLElement>('[data-settings="true"]');
+  if (!settingsRoot) return;
+
+  wireWorkspaceSettingsNav(settingsRoot);
+
+  const page =
+    settingsRoot.querySelector<HTMLElement>(".workspace-page .md-scroll-page") ||
+    settingsRoot.querySelector<HTMLElement>(".md-scroll-page");
+  const title = page?.querySelector("h1")?.textContent || "";
+  if (!page || !title.includes("App Settings")) return;
+
+  const tablist = settingsRoot.querySelector<HTMLElement>('.md-page-tabs [role="tablist"]');
+  const appearancePanel = page.querySelector<HTMLElement>(".md-pinned-card");
+  if (!tablist || !appearancePanel) return;
+
+  if (!appearancePanel.dataset.widgetPanel) {
+    appearancePanel.dataset.widgetPanel = "appearance";
+  }
+
+  const captureAppearanceHtml = (panel: HTMLElement) => {
+    const clone = panel.cloneNode(true) as HTMLElement;
+    clone.querySelectorAll<HTMLElement>("[data-wired]").forEach((el) => {
+      delete el.dataset.wired;
+    });
+    delete clone.dataset.wired;
+    return clone.outerHTML;
+  };
+
+  let appearanceHtml = captureAppearanceHtml(appearancePanel);
+  let activeTab = "Appearance";
+
+  const setTabState = (label: string) => {
+    tablist.querySelectorAll<HTMLButtonElement>('[role="tab"]').forEach((tab) => {
+      const selected = (tab.textContent || "").trim() === label;
+      tab.setAttribute("aria-selected", selected ? "true" : "false");
+      tab.tabIndex = selected ? 0 : -1;
+    });
+  };
+
+  const wirePanelControls = (panel: HTMLElement) => {
+    panel.querySelectorAll<HTMLButtonElement>('[role="switch"]').forEach((sw) => {
+      if (sw.dataset.wired === "1") return;
+      sw.dataset.wired = "1";
+      sw.addEventListener("click", (event) => {
+        event.preventDefault();
+        const on = sw.getAttribute("aria-checked") === "true";
+        sw.setAttribute("aria-checked", on ? "false" : "true");
+        if (panel.dataset.widgetPanel === "appearance") {
+          appearanceHtml = captureAppearanceHtml(panel);
+        }
+      });
+    });
+
+    panel.querySelectorAll<HTMLElement>("[data-widget-action]").forEach((el) => {
+      if (el.dataset.wired === "1") return;
+      el.dataset.wired = "1";
+      el.addEventListener("click", (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        const action = el.dataset.widgetAction || "";
+        if (action === "save") {
+          flashControl(el, "Widget settings saved");
+          return;
+        }
+        if (action === "analyze") {
+          flashControl(el, "Analysis ready");
+          return;
+        }
+        if (action === "preview") {
+          flashControl(el, "Preview opens here");
+          return;
+        }
+        const labels: Record<string, string> = {
+          security: "Security opens here",
+          availability: "Hours open here",
+          activity: "Activity opens here",
+          "chat-preferences": "Preferences open here",
+          language: "Language opens here",
+          "launcher-icon": "Launcher opens here",
+        };
+        flashControl(el, labels[action] || "Opens here");
+      });
+    });
+
+    // Appearance dump buttons without data-widget-action yet
+    panel.querySelectorAll<HTMLButtonElement>("button").forEach((btn) => {
+      if (btn.dataset.wired === "1") return;
+      const label = (btn.textContent || "").replace(/\s+/g, " ").trim();
+      if (label === "Save Changes") {
+        btn.dataset.wired = "1";
+        btn.dataset.widgetAction = "save";
+        btn.addEventListener("click", (event) => {
+          event.preventDefault();
+          flashControl(btn, "Widget settings saved");
+        });
+        return;
+      }
+      if (label === "Analyze widget") {
+        btn.dataset.wired = "1";
+        btn.dataset.widgetAction = "analyze";
+        btn.addEventListener("click", (event) => {
+          event.preventDefault();
+          flashControl(btn, "Analysis ready");
+        });
+        return;
+      }
+      if (label === "Preview widget") {
+        btn.dataset.wired = "1";
+        btn.dataset.widgetAction = "preview";
+        btn.addEventListener("click", (event) => {
+          event.preventDefault();
+          flashControl(btn, "Preview opens here");
+        });
+        return;
+      }
+      if (label === "Add a start message" || label === "Add a suggested message") {
+        btn.dataset.wired = "1";
+        btn.addEventListener("click", (event) => {
+          event.preventDefault();
+          flashControl(btn, "Message added");
+        });
+        return;
+      }
+      if (label === "Widget languageSet the widget language and how AI replies to other languages.") {
+        btn.dataset.wired = "1";
+        btn.addEventListener("click", (event) => {
+          event.preventDefault();
+          flashControl(btn, "Language opens here");
+        });
+        return;
+      }
+      if (label === "Launcher iconChoose the icon customers use to open chat.") {
+        btn.dataset.wired = "1";
+        btn.addEventListener("click", (event) => {
+          event.preventDefault();
+          flashControl(btn, "Launcher opens here");
+        });
+        return;
+      }
+      if (label === "light" || label === "dark" || label === "system") {
+        btn.dataset.wired = "1";
+        btn.addEventListener("click", (event) => {
+          event.preventDefault();
+          const group = btn.parentElement;
+          group?.querySelectorAll<HTMLButtonElement>("button").forEach((peer) => {
+            const mark = peer.querySelector("span.size-5, span.size-5");
+            if (!(mark instanceof HTMLElement)) return;
+            const active = peer === btn;
+            mark.classList.toggle("border-brand-primary", active);
+            mark.classList.toggle("text-brand-primary", active);
+            mark.classList.toggle("text-transparent", !active);
+            mark.classList.toggle("border-line", !active);
+            if (active) {
+              mark.innerHTML =
+                '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" color="currentColor"><path d="M20 6L9 17l-5-5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"></path></svg>';
+            } else {
+              mark.innerHTML = "";
+            }
+          });
+          if (panel.dataset.widgetPanel === "appearance") {
+            appearanceHtml = captureAppearanceHtml(panel);
+          }
+        });
+        return;
+      }
+      if (label.startsWith("Reset")) {
+        btn.dataset.wired = "1";
+        btn.addEventListener("click", (event) => {
+          event.preventDefault();
+          const section = btn.closest("section");
+          const range = section?.querySelector<HTMLInputElement>('input[type="range"]');
+          const color = section?.querySelector<HTMLInputElement>('input[type="color"]');
+          if (range) {
+            range.value = range.defaultValue || range.value;
+            range.dispatchEvent(new Event("input", { bubbles: true }));
+          }
+          if (color) {
+            color.value = color.defaultValue || color.value;
+            color.dispatchEvent(new Event("input", { bubbles: true }));
+          }
+          flashControl(btn, "Reset");
+          window.setTimeout(() => {
+            if (panel.dataset.widgetPanel === "appearance") {
+              appearanceHtml = captureAppearanceHtml(panel);
+            }
+          }, 0);
+        });
+      }
+    });
+
+    panel.querySelectorAll<HTMLInputElement>('input[type="range"]').forEach((range) => {
+      if (range.dataset.wired === "1") return;
+      range.dataset.wired = "1";
+      const sync = () => {
+        const min = Number(range.min || 0);
+        const max = Number(range.max || 100);
+        const value = Number(range.value);
+        const pct = max === min ? 0 : ((value - min) / (max - min)) * 100;
+        const wrap = range.closest<HTMLElement>("[style*='--slider-progress'], .relative, section");
+        const styled = range.parentElement;
+        if (styled?.style) styled.style.setProperty("--slider-progress", `${pct}%`);
+        else if (wrap?.style) wrap.style.setProperty("--slider-progress", `${pct}%`);
+      };
+      range.addEventListener("input", sync);
+      sync();
+    });
+  };
+
+  const showPanel = (label: string) => {
+    activeTab = label;
+    setTabState(label);
+    const current = page.querySelector<HTMLElement>(".md-pinned-card");
+    if (!current) return;
+
+    if (current.dataset.widgetPanel === "appearance") {
+      appearanceHtml = captureAppearanceHtml(current);
+    }
+
+    if (label === "Appearance") {
+      current.outerHTML = appearanceHtml;
+    } else if (label === "Features") {
+      current.outerHTML = WIDGET_FEATURES_HTML;
+    } else if (label === "Configurations") {
+      current.outerHTML = WIDGET_CONFIGURATIONS_HTML;
+    } else {
+      return;
+    }
+
+    const next = page.querySelector<HTMLElement>(".md-pinned-card");
+    if (next) wirePanelControls(next);
+  };
+
+  tablist.querySelectorAll<HTMLButtonElement>('[role="tab"]').forEach((tab) => {
+    if (tab.dataset.wired === "1") return;
+    tab.dataset.wired = "1";
+    tab.addEventListener("click", (event) => {
+      event.preventDefault();
+      const label = (tab.textContent || "").trim();
+      if (!label || label === activeTab) return;
+      showPanel(label);
+    });
+  });
+
+  // Preview sits outside the pinned card
+  page.querySelectorAll<HTMLButtonElement>("button").forEach((btn) => {
+    if (btn.dataset.wired === "1") return;
+    const label = (btn.textContent || "").replace(/\s+/g, " ").trim();
+    if (label !== "Preview widget") return;
+    btn.dataset.wired = "1";
+    btn.addEventListener("click", (event) => {
+      event.preventDefault();
+      flashControl(btn, "Preview opens here");
+    });
+  });
+
+  wirePanelControls(appearancePanel);
+  setTabState("Appearance");
+}
+
 function wireIntegrations(root: HTMLElement) {
   const page = root.querySelector<HTMLElement>(".md-page.md-inset-page");
   if (!page || !page.querySelector("h1")?.textContent?.includes("Integrations")) return;
@@ -605,9 +897,16 @@ function wireSettings(root: HTMLElement) {
 
   const page = settingsRoot.querySelector<HTMLElement>(".workspace-page .md-scroll-page") ||
     settingsRoot.querySelector<HTMLElement>(".md-scroll-page");
+  const pageTitle = page?.querySelector("h1")?.textContent || "";
+  if (pageTitle.includes("App Settings")) return;
+
   const tablist = settingsRoot.querySelector<HTMLElement>('.md-page-tabs [role="tablist"]');
   const profilePanel = settingsRoot.querySelector<HTMLElement>(".md-pinned-card");
   if (!page || !tablist || !profilePanel) return;
+  const hasProfileTab = Array.from(tablist.querySelectorAll('[role="tab"]')).some(
+    (tab) => (tab.textContent || "").trim() === "Profile",
+  );
+  if (!hasProfileTab) return;
 
   if (!profilePanel.dataset.settingsPanel) {
     profilePanel.dataset.settingsPanel = "profile";
@@ -974,6 +1273,7 @@ export function TruHuddleSandboxClient({ html }: Props) {
     wireInboxConversations(host);
     wireContacts(host, openOverlay, setContacts, setContactDeleteTarget);
     wireSettings(host);
+    wireWidgetSettings(host);
     wireIntegrations(host);
     wireDeveloper(host);
     wireAgents(host);

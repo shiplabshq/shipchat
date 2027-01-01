@@ -22,6 +22,7 @@ const TRUHUDDLE_SHELL_PATHS = new Set([
   "/developer",
   "/agents",
   "/call-system",
+  "/widget",
 ]);
 
 /** Keep the page usable on phones; navigation opens above it, without taking its width. */

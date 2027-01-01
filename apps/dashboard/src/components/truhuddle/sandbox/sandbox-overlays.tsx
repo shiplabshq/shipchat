@@ -14,10 +14,13 @@ const SEARCH_ITEMS = [
   { id: "inbox", href: "/inbox", label: "Inbox", hint: "Customer conversations" },
   { id: "contacts", href: "/contacts", label: "Contacts", hint: "People you support" },
   { id: "workspace", href: "/workspace", label: "Workspace", hint: "Team and settings" },
+  { id: "widget", href: "/widget", label: "Widget settings", hint: "Appearance and features" },
   { id: "members", href: "/members", label: "Team", hint: "Who can answer customers" },
   { id: "settings", href: "/settings", label: "Settings", hint: "Account preferences" },
   { id: "integrations", href: "/integrations", label: "Integrations", hint: "Connected apps" },
   { id: "developer", href: "/developer", label: "Developer", hint: "API keys and webhooks" },
+  { id: "agents", href: "/agents", label: "AI agents", hint: "Guidelines and assistants" },
+  { id: "call-system", href: "/call-system", label: "Call system", hint: "Voice and keypad" },
   { id: "billing", href: "/billing", label: "Billing", hint: "Plan and invoices" },
 ] as const;
 
