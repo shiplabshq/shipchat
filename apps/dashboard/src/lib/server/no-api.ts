@@ -14,7 +14,7 @@ export const NO_API_DEPLOYMENT_INFO = {
   deployMode: "docker",
   authMode: "local" as const,
   // Password auth only until the real API exists — hide social buttons.
-  authProviders: [] as const,
+  authProviders: [] as { id: string; kind: string; name?: string }[],
   cloudAuthUrl: "",
   cloudApiUrl: "",
 };
