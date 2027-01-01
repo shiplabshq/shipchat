@@ -6,28 +6,28 @@ import { getAuthBaseUrl } from "@/lib/api/urls";
 import { reportClientError } from "./error-reporting";
 
 /**
- * Resolve at call time so the browser always hits same-origin `/api/auth`
- * under NO_API/proxy instead of a module-load snapshot of a dead API host.
+ * Same-origin `/api/auth` under NO_API/proxy (see getAuthBaseUrl). Login/signup
+ * on /auth use `@/lib/local-auth` directly; this client remains for session,
+ * 2FA, and other better-auth helpers.
  */
-function authClientOptions(): Parameters<typeof createAuthClient>[0] {
-  return {
-    baseURL: getAuthBaseUrl(),
-    fetchOptions: {
-      onError: (context) => {
-        if (!context.response?.headers.get("X-Request-ID"))
-          reportClientError(context.error, { component: "auth-client" });
-      },
-      credentials: "include",
-      retry: {
-        type: "linear",
-        attempts: 0,
-        delay: 0,
-      },
-    },
-  };
-}
+const AUTH_BASE_URL = getAuthBaseUrl();
 
-const clientOptions = authClientOptions() satisfies Parameters<typeof createAuthClient>[0];
+const clientOptions = {
+  baseURL: AUTH_BASE_URL,
+  fetchOptions: {
+    onError: (context) => {
+      if (!context.response?.headers.get("X-Request-ID"))
+        reportClientError(context.error, { component: "auth-client" });
+    },
+    credentials: "include",
+    // Disable retry to prevent infinite loops on 429
+    retry: {
+      type: "linear",
+      attempts: 0,
+      delay: 0,
+    },
+  },
+} satisfies Parameters<typeof createAuthClient>[0];
 
 export const authClient = createAuthClient({
   ...clientOptions,
