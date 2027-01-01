@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
+import { signOut } from "@/lib/auth-client";
 
 const THEME_KEY = "truhuddle-platform-theme";
 const STYLES = [
@@ -94,6 +95,23 @@ function wireRailCollapse(root: HTMLElement) {
   });
 }
 
+function wireLogout(root: HTMLElement) {
+  root.querySelectorAll<HTMLButtonElement>('[aria-label="Log out"]').forEach((btn) => {
+    if (btn.dataset.wired === "1") return;
+    btn.dataset.wired = "1";
+    btn.addEventListener("click", () => {
+      void (async () => {
+        try {
+          await signOut();
+        } catch {
+          /* still leave the sandbox */
+        }
+        window.location.href = "/auth";
+      })();
+    });
+  });
+}
+
 type Props = {
   html: string;
 };
@@ -105,14 +123,26 @@ export function TruHuddleSandboxClient({ html }: Props) {
   useEffect(() => {
     ensureStyles();
     const doc = document.documentElement;
+    const body = document.body;
     const prev = {
       design: doc.getAttribute("data-design-system"),
       darkEnabled: doc.getAttribute("data-platform-dark-enabled"),
+      colorMode: doc.getAttribute("data-color-mode"),
+      workspaceDesign: doc.getAttribute("data-workspace-design"),
       className: doc.className,
+      bodyClassName: body.className,
     };
     doc.dataset.designSystem = "truhuddle";
     doc.dataset.platformDarkEnabled = "true";
+    doc.dataset.workspaceDesign = "compact";
     doc.classList.add("h-full", "bg-canvas", "font-sans");
+    body.classList.add(
+      "h-full",
+      "bg-canvas",
+      "text-foreground",
+      "selection:bg-stone-800",
+      "selection:text-stone-50",
+    );
     applyTheme(readTheme());
 
     const host = hostRef.current;
@@ -120,6 +150,7 @@ export function TruHuddleSandboxClient({ html }: Props) {
 
     wireTheme(host);
     wireRailCollapse(host);
+    wireLogout(host);
 
     const onClick = (event: MouseEvent) => {
       const target = event.target as HTMLElement | null;
@@ -138,7 +169,12 @@ export function TruHuddleSandboxClient({ html }: Props) {
       else doc.setAttribute("data-design-system", prev.design);
       if (prev.darkEnabled == null) doc.removeAttribute("data-platform-dark-enabled");
       else doc.setAttribute("data-platform-dark-enabled", prev.darkEnabled);
+      if (prev.colorMode == null) doc.removeAttribute("data-color-mode");
+      else doc.setAttribute("data-color-mode", prev.colorMode);
+      if (prev.workspaceDesign == null) doc.removeAttribute("data-workspace-design");
+      else doc.setAttribute("data-workspace-design", prev.workspaceDesign);
       doc.className = prev.className;
+      body.className = prev.bodyClassName;
     };
   }, [html, router]);
 

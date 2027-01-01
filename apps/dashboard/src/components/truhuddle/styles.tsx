@@ -29,10 +29,10 @@ export async function readTruHuddleTheme(): Promise<"light" | "dark"> {
 }
 
 /**
- * Runs before paint so rail tokens (`html[data-platform-theme=…] .md-rail`)
- * match the saved TruHuddle theme even if OpenShip ThemeScript disagrees.
+ * Mirrors TruHuddle’s pre-paint theme boot:
+ * data-design-system, data-platform-theme, data-color-mode, data-workspace-design.
  */
 export function TruHuddleBootScript({ theme }: { theme: "light" | "dark" }) {
-  const script = `(function(){try{var d=document.documentElement;d.setAttribute("data-design-system","truhuddle");d.setAttribute("data-platform-dark-enabled","true");var t=${JSON.stringify(theme)};try{var m=document.cookie.match(/(?:^|;\\s*)${THEME_KEY}=([^;]+)/);if(m)t=decodeURIComponent(m[1])==="dark"?"dark":"light";}catch(e){}d.setAttribute("data-platform-theme",t);d.style.colorScheme=t;d.classList.add("h-full","bg-canvas","font-sans");}catch(e){}})();`;
+  const script = `(function(){try{var d=document.documentElement;d.setAttribute("data-design-system","truhuddle");d.setAttribute("data-platform-dark-enabled","true");d.setAttribute("data-workspace-design","compact");var t=${JSON.stringify(theme)};try{var m=document.cookie.match(/(?:^|;\\s*)${THEME_KEY}=([^;]+)/);var saved=m?decodeURIComponent(m[1]):null;try{saved=saved||localStorage.getItem("${THEME_KEY}");}catch(e){}if(saved==="dark"||saved==="light")t=saved;}catch(e){}d.setAttribute("data-platform-theme",t);d.setAttribute("data-color-mode",t);d.style.colorScheme=t;d.classList.add("h-full","bg-canvas","font-sans");if(document.body){document.body.classList.add("h-full","bg-canvas","text-foreground");}}catch(e){}})();`;
   return <script dangerouslySetInnerHTML={{ __html: script }} />;
 }

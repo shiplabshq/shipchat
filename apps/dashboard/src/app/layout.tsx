@@ -147,6 +147,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             "data-design-system": "truhuddle",
             "data-platform-dark-enabled": "true",
             "data-platform-theme": platformTheme,
+            "data-color-mode": platformTheme,
+            "data-workspace-design": "compact",
             className: "h-full bg-canvas font-sans",
           }
         : {})}
@@ -184,7 +186,13 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           />
         ) : null}
       </head>
-      <body>
+      <body
+        className={
+          NO_API
+            ? "h-full bg-canvas text-foreground selection:bg-stone-800 selection:text-stone-50"
+            : undefined
+        }
+      >
         <IconProvider
           baseUrl={cloudIcons ? CLOUD_ICON_BASE_URL : process.env.OPENSHIP_ICON_BASE_URL}
           fallbackBaseUrl={LOCAL_ICON_BASE_URL}
