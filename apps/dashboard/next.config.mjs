@@ -39,6 +39,13 @@ const nextConfig = {
       { source: "/servers", has: [{ type: "query", key: "tab", value: "accounts" }], destination: "/providers", permanent: false },
       { source: "/login", destination: "/auth", permanent: false },
       { source: "/login/:path*", destination: "/auth", permanent: false },
+      // TruHuddle dump paths → ShipChat dashboard routes
+      { source: "/app", destination: "/", permanent: false },
+      { source: "/app/workspace", destination: "/workspace", permanent: false },
+      { source: "/app/:path*", destination: "/:path*", permanent: false },
+      { source: "/sandbox", destination: "/", permanent: false },
+      { source: "/sandbox/workspace", destination: "/workspace", permanent: false },
+      { source: "/sandbox/:path*", destination: "/:path*", permanent: false },
     ];
   },
   async headers() {

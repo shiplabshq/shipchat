@@ -648,12 +648,19 @@ const SETTINGS_ORG_HTML = `<div class="md-pinned-card md-scroll-panel flex flex-
 
 function wireWorkspaceSettingsNav(settingsRoot: HTMLElement) {
   const path = `${window.location.pathname}${window.location.search}`;
+  const pathname = window.location.pathname;
+  const tab = new URLSearchParams(window.location.search).get("tab");
   settingsRoot.querySelectorAll<HTMLAnchorElement>("a.workspace-setting-link").forEach((link) => {
     const href = link.getAttribute("href") || "";
-    const current =
-      href === "/settings"
-        ? path === "/settings" || path === "/settings?"
-        : path === href || path.startsWith(`${href}&`) || path.startsWith(`${href}?`);
+    let current = false;
+    if (href.includes("?")) {
+      current = path === href;
+    } else if (href === "/settings") {
+      // Profile link — only current when settings has no tab query.
+      current = pathname === "/settings" && !tab;
+    } else {
+      current = pathname === href || path === href;
+    }
     if (current) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");
   });
@@ -1400,6 +1407,19 @@ function wireSettings(root: HTMLElement) {
     syncSubmit();
   };
 
+  const syncSettingsUrl = (label: string) => {
+    const next =
+      label === "Members"
+        ? "/settings?tab=team"
+        : label === "Organization"
+          ? "/settings?tab=organization"
+          : "/settings";
+    const current = `${window.location.pathname}${window.location.search}`;
+    if (current === next) return;
+    window.history.replaceState(window.history.state, "", next);
+    wireWorkspaceSettingsNav(settingsRoot);
+  };
+
   tablist.querySelectorAll<HTMLButtonElement>('[role="tab"]').forEach((tab) => {
     if (tab.dataset.wired === "1") return;
     tab.dataset.wired = "1";
@@ -1408,11 +1428,19 @@ function wireSettings(root: HTMLElement) {
       const label = (tab.textContent || "").trim();
       if (!label || label === activeTab) return;
       showPanel(label);
+      syncSettingsUrl(label);
     });
   });
 
-  wireProfileForm(profilePanel);
-  setTabState("Profile");
+  const initialTab = new URLSearchParams(window.location.search).get("tab");
+  if (initialTab === "team") {
+    showPanel("Members");
+  } else if (initialTab === "organization") {
+    showPanel("Organization");
+  } else {
+    wireProfileForm(profilePanel);
+    setTabState("Profile");
+  }
 }
 
 function wireOverlayTriggers(
