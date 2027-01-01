@@ -4,17 +4,14 @@ import { reportCaughtError as observeCaughtError } from "@repo/core/diagnostics"
 import { Icon as UiIcon } from "@repo/ui/icons";
 
 import { Suspense, useEffect, useMemo, useState } from "react";
-import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { signIn, signUp } from "@/lib/auth-client";
-import { needsTwoFactor, passkeysSupported } from "@/lib/account-security";
+import { needsTwoFactor } from "@/lib/account-security";
 import { useToast } from "@/components/toast";
 import { useI18n, interpolate } from "@/components/i18n-provider";
 import { useAuthContext } from "../providers";
 import { AuthShell } from "@/components/auth-shell";
-import { OAuthButtons } from "@/components/oauth-buttons";
 import { Button } from "@/components/ui/button";
-import { ButtonWithLoader } from "@/components/ui/button-with-loader";
 import { isNetworkError } from "@/lib/api";
 import { getApiBaseUrl } from "@/lib/api/client";
 import { getApiOrigin } from "@/lib/api/urls";
@@ -57,31 +54,21 @@ function LoginPageInner() {
   const searchParams = useSearchParams();
   const { toast } = useToast();
   const { t } = useI18n();
-  const { authMode, cloudAuthUrl, selfHosted, authProviders, remoteInstance } = useAuthContext();
+  const { authMode, cloudAuthUrl, remoteInstance } = useAuthContext();
 
   const isDesktop = typeof window !== "undefined" && !!window.desktop?.isDesktop;
   const handleBack = remoteInstance ? () => { window.location.href = "/settings?tab=instance"; }
     : isDesktop ? () => { void window.desktop?.reset?.(); } : undefined;
 
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [firstName, setFirstName] = useState("");
-  const [lastName, setLastName] = useState("");
   const [authView, setAuthView] = useState<AuthMode>(
     searchParams.get("mode") === "signup" ? "signup" : "login",
   );
-  const [passwordStep, setPasswordStep] = useState(false);
-  const [signupEmailStep, setSignupEmailStep] = useState(false);
+  const [authError, setAuthError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
-  const [passkeySupported, setPasskeySupported] = useState(false);
 
   const callbackError = searchParams.get("error");
 
   const postLoginUrl = getPostAuthRedirect(searchParams);
-
-  useEffect(() => {
-    setPasskeySupported(!remoteInstance && passkeysSupported());
-  }, [remoteInstance]);
 
   function completeSignIn(data: unknown) {
     if (needsTwoFactor(data)) {
@@ -117,69 +104,67 @@ function LoginPageInner() {
     window.location.href = zeroAuth.url;
   }, [zeroAuth]);
 
-  async function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    setLoading(true);
+  async function handleLocalLogin(email: string, password: string) {
+    setAuthError(null);
     try {
-      if (authView === "signup") {
-        const name = `${firstName} ${lastName}`.trim();
-        const result = await signUp.email({ name, email, password });
-        const next = signUpNext(result, { email, postLoginUrl, authParams: searchParams });
-        if (next.kind === "error") {
-          toast("error", next.message ?? t.auth.errors.createFailed);
-          setLoading(false);
-          return;
-        }
-        if (next.kind === "verify") {
-          router.push(next.href);
-          return;
-        }
-        window.location.href = next.href;
-        return;
-      }
-
       const result = await signIn.email({ email, password });
       if (result.error) {
-        // Sign-in is blocked until the email is verified (SaaS requires it).
-        // Route to the verify page (resend + status) instead of a dead-end toast.
         const err = result.error;
         if (err.code === "EMAIL_NOT_VERIFIED" || err.message?.toLowerCase().includes("verify")) {
           router.push(emailVerificationHref(email, searchParams));
-          return; // navigating away — keep the spinner until this page unmounts
+          return;
         }
-        // Stayed on the login page → stop the spinner so they can retry.
-        toast("error", err.message ?? t.auth.errors.invalidCredentials);
-        setLoading(false);
+        const message = err.message ?? t.auth.errors.invalidCredentials;
+        setAuthError(message);
+        toast("error", message);
         return;
       }
-      // Success → navigate. Deliberately DO NOT clear loading: full navigation
-      // keeps the button busy until the dashboard replaces this page.
       completeSignIn(result.data);
     } catch (err) {
       observeCaughtError(err, "dashboard/app/(auth)/login/page");
-      toast("error", isNetworkError(err)
-        ? t.auth.errors.serverUnreachable
-        : t.auth.errors.generic);
-      setLoading(false); // stayed on the page — re-enable the form
+      const message = isNetworkError(err) ? t.auth.errors.serverUnreachable : t.auth.errors.generic;
+      setAuthError(message);
+      toast("error", message);
     }
   }
 
-  async function handlePasskeySignIn() {
-    setLoading(true);
+  async function handleLocalSignup(values: {
+    firstName: string;
+    lastName: string;
+    accountType: "ORGANIZATION" | "INDIVIDUAL";
+    organizationName: string;
+    email: string;
+    password: string;
+  }) {
+    setAuthError(null);
     try {
-      const result = await signIn.passkey();
-      if (result.error) {
-        toast("error", result.error.message ?? t.auth.security.passkeyFailed);
-        setLoading(false);
+      const name = `${values.firstName} ${values.lastName}`.trim();
+      const result = await signUp.email({
+        name,
+        email: values.email,
+        password: values.password,
+      });
+      const next = signUpNext(result, {
+        email: values.email,
+        postLoginUrl,
+        authParams: searchParams,
+      });
+      if (next.kind === "error") {
+        const message = next.message ?? t.auth.errors.createFailed;
+        setAuthError(message);
+        toast("error", message);
         return;
       }
-      completeSignIn(result.data);
+      if (next.kind === "verify") {
+        router.push(next.href);
+        return;
+      }
+      window.location.href = next.href;
     } catch (err) {
       observeCaughtError(err, "dashboard/app/(auth)/login/page");
-      toast("error", isNetworkError(err)
-        ? t.auth.errors.serverUnreachable
-        : t.auth.security.passkeyFailed);
-      setLoading(false);
+      const message = isNetworkError(err) ? t.auth.errors.serverUnreachable : t.auth.errors.generic;
+      setAuthError(message);
+      toast("error", message);
     }
   }
 
@@ -306,182 +291,28 @@ function LoginPageInner() {
     );
   }
 
-  /* ── Local mode: login + signup on the same TruHuddle auth page ── */
-  if (!passwordStep && !(authView === "signup" && signupEmailStep)) {
-    return (
-      <TruHuddleAuthClient
-        mode={authView}
-        onModeChange={(next) => {
-          setAuthView(next);
-          setPasswordStep(false);
-          setSignupEmailStep(false);
-          setPassword("");
-          setEmail("");
-        }}
-        onLoginContinue={(nextEmail) => {
-          setEmail(nextEmail);
-          setPasswordStep(true);
-        }}
-        onSignupContinue={({ firstName: first, lastName: last }) => {
-          setFirstName(first);
-          setLastName(last);
-          setSignupEmailStep(true);
-        }}
-      />
-    );
-  }
-
-  if (authView === "signup" && signupEmailStep && !passwordStep) {
-    return (
-      <div className="flex min-h-dvh w-full items-center justify-center bg-surface px-6 py-12 sm:px-12">
-        <div className="w-full max-w-sm animate-in fade-in duration-300">
-          <div className="mb-12 mt-2">
-            <h2 className="mb-2 text-2xl tracking-tight text-foreground">Create Account</h2>
-            <div className="text-base text-text-500">
-              {firstName} {lastName}
-              {" · "}
-              <button
-                type="button"
-                className="text-brand-primary outline-none transition-colors"
-                onClick={() => {
-                  setSignupEmailStep(false);
-                  setEmail("");
-                }}
-              >
-                Change name
-              </button>
-            </div>
-          </div>
-          <form
-            className="space-y-6"
-            autoComplete="off"
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (!email.trim()) return;
-              setPasswordStep(true);
-            }}
-          >
-            <div className="space-y-1.5">
-              <label className="block text-base text-text-500" htmlFor="signup-email">
-                Email ID
-              </label>
-              <input
-                id="signup-email"
-                type="email"
-                autoComplete="email"
-                placeholder="name@company.com"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                required
-                className="w-full border-b border-line bg-transparent px-2 py-3 text-base text-foreground outline-none transition-all duration-300 focus:border-brand-primary"
-              />
-            </div>
-            <div className="pt-4">
-              <ButtonWithLoader
-                type="submit"
-                loading={false}
-                initialText="Continue"
-                loadingText="Continue"
-                className="md-button w-full"
-              />
-            </div>
-          </form>
-        </div>
-      </div>
-    );
-  }
-
+  /* ── Local mode: name → workspace/agent → email+agree → OTP → password ── */
   return (
-    <div className="flex min-h-dvh w-full items-center justify-center bg-surface px-6 py-12 sm:px-12">
-      <div className="w-full max-w-sm animate-in fade-in duration-300">
-        <div className="mb-12 mt-2">
-          <h2 className="mb-2 text-2xl tracking-tight text-foreground">
-            {authView === "signup" ? "Create Account" : "TruHuddle Workspace"}
-          </h2>
-          <div className="text-base text-text-500">
-            {authView === "signup" ? "Creating " : "Signing in as "}
-            <span className="text-foreground">{email}</span>
-            {" · "}
-            <button
-              type="button"
-              className="text-brand-primary outline-none transition-colors"
-              onClick={() => {
-                setPasswordStep(false);
-                setPassword("");
-                if (authView === "signup") setSignupEmailStep(true);
-              }}
-            >
-              Change email
-            </button>
-          </div>
-        </div>
-        {callbackError && (
-          <div className="mb-4 rounded-md bg-destructive/10 p-3 text-sm text-destructive">
-            {callbackError === "missing_code"
-              ? "Authentication was cancelled."
-              : callbackError === "missing_state"
-                ? "Authentication request expired. Please try again."
-                : "Authentication failed. Please try again."}
-          </div>
-        )}
-        <form onSubmit={handleSubmit} className="space-y-6" autoComplete="off">
-          <div className="space-y-1.5">
-            <label className="block text-base text-text-500" htmlFor="login-password">
-              {t.auth.login.passwordLabel}
-            </label>
-            <input
-              id="login-password"
-              type="password"
-              autoComplete={authView === "signup" ? "new-password" : "current-password"}
-              placeholder={t.auth.login.passwordPlaceholder}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-              minLength={authView === "signup" ? 8 : undefined}
-              className="w-full border-b border-line bg-transparent px-2 py-3 text-base text-foreground outline-none transition-all duration-300 focus:border-brand-primary"
-            />
-            {authView === "login" && (
-              <div className="pt-2 text-sm text-text-500">
-                <Link
-                  href={buildAuthPageHref("/forgot-password", searchParams)}
-                  className="text-brand-primary outline-none"
-                >
-                  {t.auth.login.forgot}
-                </Link>
-              </div>
-            )}
-          </div>
-          <div className="pt-4">
-            <ButtonWithLoader
-              type="submit"
-              loading={loading}
-              initialText={authView === "signup" ? t.auth.register.submit : t.auth.login.submit}
-              loadingText={authView === "signup" ? t.auth.register.submitting : t.auth.login.submitting}
-              className="md-button w-full"
-            />
-          </div>
-        </form>
-        {authView === "login" && passkeySupported && (
-          <Button
-            type="button"
-            variant="secondary"
-            disabled={loading}
-            className="mt-4 w-full"
-            onClick={() => void handlePasskeySignIn()}
-          >
-            <UiIcon name="key" className="size-4" />
-            {t.auth.security.passkeySignIn}
-          </Button>
-        )}
-        {authView === "login" && (
-          <OAuthButtons providers={authProviders} callbackURL={postLoginUrl ?? "/"} showDivider />
-        )}
-        {handleBack && (
-          <button type="button" className="mt-6 text-sm text-text-500 outline-none" onClick={handleBack}>
-            Back
-          </button>
-        )}
-      </div>
-    </div>
+    <TruHuddleAuthClient
+      mode={authView}
+      onModeChange={(next) => {
+        setAuthView(next);
+        setAuthError(null);
+        const params = new URLSearchParams(searchParams.toString());
+        if (next === "signup") params.set("mode", "signup");
+        else params.delete("mode");
+        const query = params.toString();
+        router.replace(query ? `/login?${query}` : "/login");
+      }}
+      onLogin={handleLocalLogin}
+      onSignup={handleLocalSignup}
+      error={authError ?? (callbackError
+        ? callbackError === "missing_code"
+          ? "Authentication was cancelled."
+          : callbackError === "missing_state"
+            ? "Authentication request expired. Please try again."
+            : "Authentication failed. Please try again."
+        : null)}
+    />
   );
 }
