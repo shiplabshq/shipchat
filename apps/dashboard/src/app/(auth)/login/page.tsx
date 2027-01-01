@@ -78,8 +78,10 @@ function LoginPageInner() {
       router.push(buildAuthPageHref("/two-factor", searchParams));
       return;
     }
-    if (postLoginUrl) window.location.href = postLoginUrl;
-    else router.push("/");
+    // Full navigation (not router.push) so the Set-Cookie from sign-in is
+    // present on the next SSR layout getSession() — otherwise / bounces
+    // back to /login with a still-empty cookie jar.
+    window.location.href = postLoginUrl || "/";
   }
 
   // Zero-auth mode has no form — the page exists only to bounce the browser at

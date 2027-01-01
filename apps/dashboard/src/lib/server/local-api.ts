@@ -93,7 +93,10 @@ export async function handleLocalApi(req: Request, segments: string[]): Promise<
     const account = store.accounts.find((a) => a.user.email === email);
 
     if (route.includes("sign-in")) {
-      const valid = account && timingSafeEqual(hashPassword(password, account.salt), Buffer.from(account.hash, "hex"));
+      if (!account) return fail(401, "INVALID_EMAIL_OR_PASSWORD", "Invalid email or password");
+      const expected = Buffer.from(account.hash, "hex");
+      const actual = hashPassword(password, account.salt);
+      const valid = expected.length === actual.length && timingSafeEqual(actual, expected);
       return valid ? startSession(store, account.user) : fail(401, "INVALID_EMAIL_OR_PASSWORD", "Invalid email or password");
     }
     const name = typeof body?.name === "string" ? body.name.trim() : "";
