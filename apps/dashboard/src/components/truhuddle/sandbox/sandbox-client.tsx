@@ -1016,37 +1016,203 @@ function wireAgents(root: HTMLElement) {
   });
 }
 
+const CLOUD_FOLDER_ICON = `<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" color="currentColor" data-icon-style="stroke-rounded"><path d="M13.6656 6.49446H16C18.8284 6.49446 20.2426 6.49446 21.1213 7.37314C22 8.25182 22 9.66603 22 12.4945V14.5C22 17.3284 22 18.7426 21.1213 19.6213C20.2426 20.5 18.8284 20.5 16 20.5H8C5.17157 20.5 3.75736 20.5 2.87868 19.6213C2 18.7426 2 17.3284 2 14.5V8.99183C2 6.65409 2 5.48521 2.61604 4.67881C2.7778 4.46706 2.96706 4.2778 3.17881 4.11604C3.98521 3.5 5.15409 3.5 7.49183 3.5C8.16633 3.5 8.50358 3.5 8.81392 3.60442C8.8976 3.63257 8.97932 3.66623 9.05854 3.70518C9.35239 3.84965 9.59179 4.08719 10.0706 4.56227L10.8483 5.33389C11.4254 5.9066 11.714 6.19295 12.08 6.3437C12.446 6.49446 12.8525 6.49446 13.6656 6.49446Z" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"></path></svg>`;
+
+const CLOUD_FILE_ICON = `<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" color="currentColor" data-icon-style="stroke-rounded"><path d="M15 2.5V4C15 5.41421 15 6.12132 15.4393 6.56066C15.8787 7 16.5858 7 18 7H19.5" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"></path><path d="M4 16V8C4 5.17157 4 3.75736 4.87868 2.87868C5.75736 2 7.17157 2 10 2H11.1716C11.702 2 11.9672 2 12.2071 2.07612C12.447 2.15224 12.6519 2.29854 13.0607 2.59116L14.5 3.5C15.3464 4.10428 15.7697 4.40642 16.2441 4.56057C16.3779 4.60407 16.5146 4.6362 16.6535 4.65655C17.1464 4.72871 17.6389 4.64792 18.6238 4.48634C19.1698 4.39675 19.4428 4.35196 19.6606 4.42556C19.9322 4.51728 20.1532 4.73825 20.2449 5.0099C20.3185 5.22765 20.2737 5.50067 20.1841 6.04672L19.7755 8.52572C19.5854 9.6802 19.4903 10.2574 19.2219 10.6952C18.9855 11.0807 18.6557 11.3915 18.2561 11.6033C17.8023 11.8439 17.2183 11.9013 16.0503 12.0162L13.5 12.25" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"></path><path d="M4 14C4 12.1144 4 11.1716 4.58579 10.5858C5.17157 10 6.11438 10 8 10H9.5C11.3856 10 12.3284 10 12.9142 10.5858C13.5 11.1716 13.5 12.1144 13.5 14V16C13.5 17.8856 13.5 18.8284 12.9142 19.4142C12.3284 20 11.3856 20 9.5 20H8C6.11438 20 5.17157 20 4.58579 19.4142C4 18.8284 4 17.8856 4 16V14Z" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"></path><path d="M13.5 16.5H16.5C18.3856 16.5 19.3284 16.5 19.9142 15.9142C20.5 15.3284 20.5 14.3856 20.5 12.5V12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"></path></svg>`;
+
+const CLOUD_AUDIO_ICON = `<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" color="currentColor" data-icon-style="stroke-rounded"><path d="M12 4V16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"></path><path d="M9 7V16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"></path><path d="M15 9V16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"></path><path d="M6 11V16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"></path><path d="M18 12V16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"></path><circle cx="12" cy="18.5" r="1.5" stroke="currentColor" stroke-width="1.5"></circle></svg>`;
+
+const CLOUD_CHEVRON = `<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" color="currentColor" class="shrink-0 text-text-400" data-icon-style="stroke-rounded"><path d="M9.00005 6C9.00005 6 15 10.4189 15 12C15 13.5812 9 18 9 18" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"></path></svg>`;
+
+const CLOUD_REFRESH_ICON = `<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" color="currentColor" data-icon-style="stroke-rounded"><path d="M20.0092 2V5.13219C20.0092 5.42605 19.6418 5.55908 19.4537 5.33333C17.6226 3.2875 14.9617 2 12 2C6.47715 2 2 6.47715 2 12C2 17.5228 6.47715 22 12 22C17.5228 22 22 17.5228 22 12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"></path></svg>`;
+
+type CloudFile = { name: string; size: string; kind: "image" | "audio" | "other"; usedBy: string };
+type CloudFolder = {
+  id: string;
+  name: string;
+  kinds: Array<"image" | "audio" | "other">;
+  summary: string;
+  files: CloudFile[];
+};
+
+const CLOUD_FOLDERS: CloudFolder[] = [
+  {
+    id: "conversation-attachments",
+    name: "Conversation attachments",
+    kinds: ["image", "other"],
+    summary: "4 files · 742 KB",
+    files: [
+      { name: "receipt-front.webp", size: "214 KB", kind: "image", usedBy: "Noah Williams" },
+      { name: "storefront.jpg", size: "188 KB", kind: "image", usedBy: "Hana Reyes" },
+      { name: "packing-label.png", size: "156 KB", kind: "image", usedBy: "Incoming conversation" },
+      { name: "order-notes.txt", size: "184 KB", kind: "other", usedBy: "Amara Johnson" },
+    ],
+  },
+  {
+    id: "call-menu-recordings",
+    name: "Call menu recordings",
+    kinds: ["audio"],
+    summary: "1 file · 591 KB",
+    files: [{ name: "main-menu.webm", size: "591 KB", kind: "audio", usedBy: "Call system" }],
+  },
+];
+
+function cloudFileIcon(kind: CloudFile["kind"]) {
+  if (kind === "audio") return CLOUD_AUDIO_ICON;
+  if (kind === "image") return ICON.photo;
+  return CLOUD_FILE_ICON;
+}
+
 function wireCloud(root: HTMLElement) {
   const page = root.querySelector<HTMLElement>(".md-page.md-scroll-page");
   const title = page?.querySelector("h1")?.textContent || "";
   if (!page || !title.includes("Cloud files")) return;
 
-  page.querySelectorAll<HTMLElement>("button").forEach((btn) => {
-    if (btn.dataset.wired === "1") return;
+  const summary = page.querySelector<HTMLElement>(".md-files-summary");
+  const listSection = page.querySelector<HTMLElement>(".md-files-list");
+  if (!listSection) return;
+
+  const foldersHtml = listSection.innerHTML;
+  let activeFilter: "All" | "Images" | "Audio" = "All";
+  let openFolderId: string | null = null;
+
+  const heading = page.querySelector<HTMLElement>(".md-page-heading");
+  const titleEl = heading?.querySelector("h1");
+  const subtitleEl = heading?.querySelector("p");
+  const backToWorkspace = heading?.querySelector<HTMLAnchorElement>('a[aria-label="Back to workspace"]');
+  const defaultTitle = titleEl?.textContent || "Cloud files";
+  const defaultSubtitle =
+    subtitleEl?.textContent || "Manage contact photos, profile images and workspace storage.";
+
+  const matchesFilter = (folder: CloudFolder) => {
+    if (activeFilter === "All") return true;
+    if (activeFilter === "Images") return folder.kinds.includes("image");
+    return folder.kinds.includes("audio");
+  };
+
+  const setTabs = () => {
+    page.querySelectorAll<HTMLButtonElement>('.md-cloud-tabs [role="tab"]').forEach((tab) => {
+      const label = (tab.textContent || "").trim() as typeof activeFilter;
+      const selected = label === activeFilter;
+      tab.setAttribute("aria-selected", selected ? "true" : "false");
+      tab.tabIndex = selected ? 0 : -1;
+    });
+  };
+
+  const renderFolders = () => {
+    openFolderId = null;
+    if (titleEl) titleEl.textContent = defaultTitle;
+    if (subtitleEl) subtitleEl.textContent = defaultSubtitle;
+    if (backToWorkspace) backToWorkspace.style.display = "";
+    if (summary) summary.style.display = "";
+    listSection.innerHTML = foldersHtml;
+    setTabs();
+
+    const list = listSection.querySelector<HTMLElement>(".md-lined-list");
+    if (!list) return;
+
+    const visible = CLOUD_FOLDERS.filter(matchesFilter);
+    list.innerHTML = visible
+      .map(
+        (folder) => `<button type="button" data-cloud-folder="${folder.id}" class="w-full flex items-center gap-2.5 min-w-0 py-2 px-2.5 text-left enabled:hover:bg-subtle rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"><span class="size-8 rounded-lg flex items-center justify-center shrink-0 bg-[var(--ui-message-ai)] text-[var(--ui-on-message-ai)]">${CLOUD_FOLDER_ICON}</span><span class="min-w-0 flex-1"><span class="block truncate text-base text-foreground">${escapeHtml(folder.name)}</span><span class="block mt-1 text-sm text-text-500">${escapeHtml(folder.summary)}</span></span>${CLOUD_CHEVRON}</button>`,
+      )
+      .join("");
+
+    if (visible.length === 0) {
+      list.innerHTML = `<div class="py-10 text-center text-sm text-text-500">No folders for this filter.</div>`;
+    }
+
+    const pageLabel = listSection.querySelector<HTMLElement>(".md-pagination > span");
+    if (pageLabel) {
+      pageLabel.textContent = visible.length === 0 ? "No folders" : "Page 1 of 1";
+    }
+
+    list.querySelectorAll<HTMLButtonElement>("[data-cloud-folder]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const id = btn.dataset.cloudFolder || "";
+        const folder = CLOUD_FOLDERS.find((item) => item.id === id);
+        if (folder) renderFolder(folder);
+      });
+    });
+
+    wireFolderChrome();
+  };
+
+  const renderFolder = (folder: CloudFolder) => {
+    openFolderId = folder.id;
+    if (titleEl) titleEl.textContent = folder.name;
+    if (subtitleEl) subtitleEl.textContent = folder.summary;
+    if (backToWorkspace) backToWorkspace.style.display = "none";
+    if (summary) summary.style.display = "none";
+
+    const files = folder.files.filter((file) => {
+      if (activeFilter === "All") return true;
+      if (activeFilter === "Images") return file.kind === "image";
+      return file.kind === "audio";
+    });
+
+    const tab = (label: typeof activeFilter) =>
+      `<button type="button" role="tab" aria-selected="${activeFilter === label ? "true" : "false"}" tabindex="${activeFilter === label ? 0 : -1}">${label}</button>`;
+    const backSmall = ICON.back.replace('width="20" height="20"', 'width="14" height="14"');
+    const nextSmall = CLOUD_CHEVRON.replace('width="18" height="18"', 'width="14" height="14"');
+    const fileRows =
+      files.length === 0
+        ? `<div class="py-10 text-center text-sm text-text-500">No files for this filter.</div>`
+        : files
+            .map(
+              (file) =>
+                `<div class="flex items-center gap-2.5 min-w-0 py-2 px-2.5 rounded-xl"><span class="size-8 rounded-lg flex items-center justify-center shrink-0 bg-subtle text-foreground">${cloudFileIcon(file.kind)}</span><span class="min-w-0 flex-1"><span class="block truncate text-base text-foreground">${escapeHtml(file.name)}</span><span class="block mt-1 text-sm text-text-500">${escapeHtml(file.size)} · ${escapeHtml(file.usedBy)}</span></span></div>`,
+            )
+            .join("");
+
+    listSection.innerHTML = `<div class="flex items-center justify-between gap-4 mb-6 flex-wrap"><div class="min-w-0 flex items-center gap-3"><button type="button" data-cloud-back class="md-icon-button md-state shrink-0" aria-label="Back to folders">${ICON.back}</button><h2 class="text-xl text-foreground truncate">Files</h2></div><div class="md-files-controls"><div class="md-page-tabs md-cloud-tabs"><div role="tablist" aria-label="File types">${tab("All")}${tab("Images")}${tab("Audio")}</div></div><button type="button" aria-label="Refresh files" title="Refresh files" class="md-icon-button text-text-400 ml-auto" data-cloud-refresh>${CLOUD_REFRESH_ICON}</button></div></div><div class="md-scroll-region md-lined-list">${fileRows}</div><nav class="md-pagination flex items-center justify-between pt-4 mt-auto gap-3 shrink-0" aria-label="Pagination"><span class="text-sm text-text-400 tracking-wide">${files.length === 0 ? "No files" : "Page 1 of 1"}</span><div class="flex items-center gap-2"><button type="button" aria-label="Previous page" disabled class="size-8 rounded-full text-foreground hover:bg-subtle disabled:opacity-30 disabled:cursor-not-allowed transition-all outline-none">${backSmall}</button><button type="button" aria-label="Next page" disabled class="size-8 rounded-full text-foreground hover:bg-subtle disabled:opacity-30 disabled:cursor-not-allowed transition-all outline-none">${nextSmall}</button></div></nav>`;
+
+    listSection.querySelector<HTMLButtonElement>("[data-cloud-back]")?.addEventListener("click", () => {
+      renderFolders();
+    });
+    wireFolderChrome();
+  };
+
+  const wireFolderChrome = () => {
+    page.querySelectorAll<HTMLButtonElement>('.md-cloud-tabs [role="tab"]').forEach((tab) => {
+      if (tab.dataset.wired === "cloud-tab") return;
+      tab.dataset.wired = "cloud-tab";
+      tab.addEventListener("click", (event) => {
+        event.preventDefault();
+        const label = (tab.textContent || "").trim();
+        if (label !== "All" && label !== "Images" && label !== "Audio") return;
+        activeFilter = label;
+        const folder = CLOUD_FOLDERS.find((item) => item.id === openFolderId);
+        if (folder) renderFolder(folder);
+        else renderFolders();
+      });
+    });
+
+    page.querySelectorAll<HTMLButtonElement>('[aria-label="Refresh files"], [data-cloud-refresh]').forEach((btn) => {
+      if (btn.dataset.wired === "cloud-refresh") return;
+      btn.dataset.wired = "cloud-refresh";
+      btn.addEventListener("click", (event) => {
+        event.preventDefault();
+        const folder = CLOUD_FOLDERS.find((item) => item.id === openFolderId);
+        if (folder) renderFolder(folder);
+        else renderFolders();
+        flashControl(btn, "Refreshed");
+      });
+    });
+  };
+
+  page.querySelectorAll<HTMLButtonElement>("button").forEach((btn) => {
     const label = (btn.textContent || "").replace(/\s+/g, " ").trim();
-    if (!label) return;
-    btn.dataset.wired = "1";
+    if (label !== "Clear unused files" || btn.dataset.wired === "cloud-clear") return;
+    btn.dataset.wired = "cloud-clear";
     btn.addEventListener("click", (event) => {
-      if (btn.disabled) return;
       event.preventDefault();
       event.stopPropagation();
-      if (label === "Clear unused files") {
-        flashControl(btn, "Unused files cleared");
-        return;
-      }
-      if (label === "All" || label === "Images" || label === "Audio") {
-        page.querySelectorAll<HTMLButtonElement>("button").forEach((peer) => {
-          const peerLabel = (peer.textContent || "").replace(/\s+/g, " ").trim();
-          if (peerLabel === "All" || peerLabel === "Images" || peerLabel === "Audio") {
-            peer.setAttribute("aria-pressed", peer === btn ? "true" : "false");
-            peer.classList.toggle("bg-subtle", peer === btn);
-          }
-        });
-        return;
-      }
-      flashControl(btn, "Folder opens here");
+      flashControl(btn, "Unused files cleared");
     });
   });
+
+  renderFolders();
 }
 
 function wireBilling(root: HTMLElement) {
