@@ -11,6 +11,8 @@ import {
 } from "./sandbox-overlays";
 
 const THEME_KEY = "truhuddle-platform-theme";
+/** Same key TruHuddle SupportShell uses for rail expand/collapse. */
+const RAIL_EXPANDED_KEY = "truhuddle:compact-navigation";
 const STYLES = [
   "/styles/truhuddle/ui-guidelines.css",
   "/styles/truhuddle/base.css",
@@ -80,47 +82,8 @@ function ensureStyles() {
       document.head.appendChild(link);
     }
   }
-
-  if (!document.getElementById("truhuddle-rail-fix")) {
-    const style = document.createElement("style");
-    style.id = "truhuddle-rail-fix";
-    style.textContent = `
-html[data-design-system="truhuddle"] #truhuddle-sandbox-root,
-html[data-design-system="truhuddle"] #truhuddle-sandbox-root > .h-full,
-html[data-design-system="truhuddle"] #truhuddle-sandbox-root [data-page-scroll],
-html[data-design-system="truhuddle"] #truhuddle-sandbox-root .md-application,
-html[data-design-system="truhuddle"] #truhuddle-sandbox-root .md-app-shell {
-  height: 100%;
-  min-height: 0;
-}
-html[data-design-system="truhuddle"] #truhuddle-sandbox-root [data-page-scroll][data-app-viewport="fixed"] {
-  overflow: hidden !important;
-}
-@media (min-width: 768px) {
-  html[data-design-system="truhuddle"] aside.md-rail {
-    display: flex !important;
-    visibility: visible !important;
-    opacity: 1 !important;
-    position: fixed !important;
-    inset-block: var(--md-notice-height, 0) 0 !important;
-    inset-inline-start: 0 !important;
-    width: var(--md-layout-rail-current, var(--md-layout-drawer, 224px)) !important;
-    z-index: 45 !important;
-    background: var(--ui-canvas) !important;
-    flex-direction: column !important;
-  }
-  html[data-design-system="truhuddle"] .md-app-shell {
-    padding-inline-start: var(--md-layout-rail-current, var(--md-layout-drawer, 224px)) !important;
-  }
-}
-@media (max-width: 767px) {
-  html[data-design-system="truhuddle"] .workspace-mobile-bar {
-    display: flex !important;
-  }
-}
-`;
-    document.head.appendChild(style);
-  }
+  // Drop the old home-grown rail !important sheet if a prior session injected it.
+  document.getElementById("truhuddle-rail-fix")?.remove();
 }
 
 function wireTheme(root: HTMLElement) {
@@ -137,21 +100,77 @@ function wireTheme(root: HTMLElement) {
     });
 }
 
+function readRailExpanded(): boolean {
+  try {
+    return localStorage.getItem(RAIL_EXPANDED_KEY) !== "false";
+  } catch {
+    return true;
+  }
+}
+
+function writeRailExpanded(expanded: boolean) {
+  try {
+    localStorage.setItem(RAIL_EXPANDED_KEY, String(expanded));
+  } catch {
+    /* ignore */
+  }
+}
+
+/** Mirror TruHuddle SupportShell rail: data-rail-expanded + md-rail-labeled + label spans. */
+function applyRailExpanded(root: HTMLElement, expanded: boolean) {
+  const shell = root.querySelector<HTMLElement>(".md-app-shell");
+  if (!shell) return;
+
+  shell.setAttribute("data-rail-expanded", expanded ? "true" : "false");
+
+  root.querySelectorAll<HTMLElement>("aside.md-rail .md-rail-nav").forEach((nav) => {
+    nav.classList.toggle("md-rail-labeled", expanded);
+    nav.querySelectorAll<HTMLAnchorElement>("a.md-nav-item").forEach((item) => {
+      const label = item.querySelector<HTMLElement>(":scope > span.truncate");
+      if (label) {
+        label.hidden = !expanded;
+        label.style.display = expanded ? "" : "none";
+      }
+      if (expanded) {
+        item.removeAttribute("title");
+      } else {
+        const title =
+          item.getAttribute("aria-label")?.split(",")[0]?.trim() ||
+          label?.textContent?.trim() ||
+          "";
+        if (title) item.title = title;
+      }
+    });
+  });
+
+  root
+    .querySelectorAll<HTMLButtonElement>(
+      '[aria-label="Collapse navigation"], [aria-label="Expand navigation"]',
+    )
+    .forEach((btn) => {
+      btn.setAttribute("aria-expanded", expanded ? "true" : "false");
+      btn.setAttribute("aria-label", expanded ? "Collapse navigation" : "Expand navigation");
+      btn.setAttribute("title", expanded ? "Collapse navigation" : "Expand navigation");
+      const label = btn.querySelector("span:last-child");
+      if (label) label.textContent = expanded ? "Collapse sidebar" : "Expand sidebar";
+    });
+}
+
 function wireRailCollapse(root: HTMLElement) {
   const shell = root.querySelector<HTMLElement>(".md-app-shell");
   const btn = root.querySelector<HTMLButtonElement>(
     '[aria-label="Collapse navigation"], [aria-label="Expand navigation"]',
   );
-  if (!shell || !btn || btn.dataset.wired === "1") return;
+  if (!shell || !btn) return;
+
+  applyRailExpanded(root, readRailExpanded());
+
+  if (btn.dataset.wired === "1") return;
   btn.dataset.wired = "1";
   btn.addEventListener("click", () => {
-    const expanded = shell.getAttribute("data-rail-expanded") !== "false";
-    shell.setAttribute("data-rail-expanded", expanded ? "false" : "true");
-    btn.setAttribute("aria-expanded", expanded ? "false" : "true");
-    btn.setAttribute("aria-label", expanded ? "Expand navigation" : "Collapse navigation");
-    btn.setAttribute("title", expanded ? "Expand navigation" : "Collapse navigation");
-    const label = btn.querySelector("span:last-child");
-    if (label) label.textContent = expanded ? "Expand sidebar" : "Collapse sidebar";
+    const next = shell.getAttribute("data-rail-expanded") === "false";
+    writeRailExpanded(next);
+    applyRailExpanded(root, next);
   });
 }
 

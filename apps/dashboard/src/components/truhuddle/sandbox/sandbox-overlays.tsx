@@ -1227,6 +1227,45 @@ function ContactDeleteOverlay({
   );
 }
 
+function splitRailHtml(railHtml: string) {
+  if (typeof document === "undefined" || !railHtml) {
+    return { headerStart: "", nav: "", actions: "" };
+  }
+  const wrap = document.createElement("div");
+  wrap.innerHTML = railHtml;
+
+  const header = wrap.querySelector(".workspace-rail-header");
+  const trigger =
+    header?.querySelector(".md-workspace-trigger") ||
+    header?.querySelector(".md-rail-logo") ||
+    null;
+  const headerStart = trigger?.outerHTML || "";
+
+  const navEl = wrap.querySelector(".md-rail-nav");
+  if (navEl) {
+    navEl.classList.add("md-rail-labeled");
+    navEl.querySelectorAll<HTMLElement>(":scope > a.md-nav-item > span.truncate").forEach((label) => {
+      label.hidden = false;
+      label.style.display = "";
+    });
+    navEl.querySelectorAll<HTMLAnchorElement>("a.md-nav-item").forEach((item) => {
+      item.removeAttribute("title");
+    });
+  }
+  const nav = navEl?.outerHTML || "";
+
+  const actionsHost = wrap.querySelector(".md-rail-actions");
+  const actionBits: string[] = [];
+  actionsHost?.querySelectorAll(":scope > *").forEach((node) => {
+    if (!(node instanceof HTMLElement)) return;
+    const label = node.getAttribute("aria-label") || "";
+    if (label === "Collapse navigation" || label === "Expand navigation") return;
+    actionBits.push(node.outerHTML);
+  });
+
+  return { headerStart, nav, actions: actionBits.join("") };
+}
+
 function NavigationDrawer({
   railHtml,
   onClose,
@@ -1238,6 +1277,7 @@ function NavigationDrawer({
 }) {
   const router = useRouter();
   const hostRef = useRef<HTMLDivElement>(null);
+  const parts = useMemo(() => splitRailHtml(railHtml), [railHtml]);
   useEscape(onClose);
 
   // Close mobile drawer when the viewport jumps back to desktop — same as TruHuddle JS.
@@ -1255,12 +1295,18 @@ function NavigationDrawer({
     const host = hostRef.current;
     if (!host) return;
 
-    // Dump JS renders labeled nav inside the drawer.
     host.querySelectorAll(".md-rail-nav").forEach((nav) => {
       nav.classList.add("md-rail-labeled");
     });
     host.querySelectorAll(".workspace-secondary > span, .md-workspace-name").forEach((el) => {
-      if (el instanceof HTMLElement) el.style.display = "";
+      if (el instanceof HTMLElement) {
+        el.hidden = false;
+        el.style.display = "";
+      }
+    });
+    // TruHuddle keeps Search tools for the drawer even though desktop CSS hides it.
+    host.querySelectorAll<HTMLElement>(".workspace-drawer-search").forEach((el) => {
+      el.style.display = "flex";
     });
 
     const onClick = (event: MouseEvent) => {
@@ -1347,11 +1393,11 @@ function NavigationDrawer({
 
     host.addEventListener("click", onClick);
     return () => host.removeEventListener("click", onClick);
-  }, [onClose, onOpenOverlay, router, railHtml]);
+  }, [onClose, onOpenOverlay, router, parts]);
 
   // TruHuddle dialog: placement="start" → md-navigation-drawer (from dump JS).
   return (
-    <div className="pointer-events-auto fixed inset-0 z-[140] flex items-stretch justify-start">
+    <div className="fixed inset-0 z-[140] flex items-stretch justify-start">
       <button
         type="button"
         tabIndex={-1}
@@ -1365,11 +1411,15 @@ function NavigationDrawer({
         role="dialog"
         aria-modal="true"
         aria-label="Navigation"
-        className="md-navigation-drawer md-popup relative z-[141] flex h-full max-h-[100dvh] flex-col overflow-y-auto bg-surface-container-high text-foreground outline-none"
+        className="md-navigation-drawer relative z-[141] flex flex-col overflow-y-auto bg-surface-container-high text-foreground outline-none"
         style={{ fontFamily: "var(--theme-body, var(--font-league-spartan))" }}
       >
-        <div className="mb-4 flex shrink-0 items-center justify-between gap-2 px-1">
-          <h2 className="min-w-0 flex-1 text-xl font-light tracking-tight text-foreground">Navigation</h2>
+        <div className="mb-5 flex shrink-0 items-center justify-between gap-2">
+          {parts.headerStart ? (
+            <div className="min-w-0 flex-1" dangerouslySetInnerHTML={{ __html: parts.headerStart }} />
+          ) : (
+            <h2 className="text-xl font-light">Navigation</h2>
+          )}
           <button
             type="button"
             aria-label="Close"
@@ -1379,10 +1429,10 @@ function NavigationDrawer({
             <CloseIcon size={22} />
           </button>
         </div>
-        <div
-          className="flex min-h-0 flex-1 flex-col gap-4"
-          dangerouslySetInnerHTML={{ __html: railHtml }}
-        />
+        {parts.nav ? <div dangerouslySetInnerHTML={{ __html: parts.nav }} /> : null}
+        {parts.actions ? (
+          <div className="workspace-drawer-actions mt-auto pt-6" dangerouslySetInnerHTML={{ __html: parts.actions }} />
+        ) : null}
       </div>
     </div>
   );

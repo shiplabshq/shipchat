@@ -32,7 +32,11 @@ html[data-design-system="truhuddle"] .landing-hero {
   padding-block: unset;
 }
 
-/* Dump viewport + rail — keep after OpenShip Tailwind so the sidebar actually paints. */
+/*
+ * Host-only viewport plumbing so the dump's fixed md-rail lays out inside
+ * #truhuddle-sandbox-root. Rail/drawer visuals come from TruHuddle base.css —
+ * do not re-skin .md-rail / workspace triggers here.
+ */
 html[data-design-system="truhuddle"] #truhuddle-sandbox-root,
 html[data-design-system="truhuddle"] #truhuddle-sandbox-root > .h-full,
 html[data-design-system="truhuddle"] #truhuddle-sandbox-root [data-page-scroll],
@@ -46,184 +50,7 @@ html[data-design-system="truhuddle"] #truhuddle-sandbox-root [data-page-scroll][
   overflow: hidden !important;
 }
 
-@media (min-width: 768px) {
-  html[data-design-system="truhuddle"] aside.md-rail {
-    display: flex !important;
-    visibility: visible !important;
-    opacity: 1 !important;
-    position: fixed !important;
-    inset-block: var(--md-notice-height, 0) 0 !important;
-    inset-inline-start: 0 !important;
-    width: var(--md-layout-rail-current, var(--md-layout-drawer, 224px)) !important;
-    z-index: 45 !important;
-    background: var(--ui-canvas) !important;
-    flex-direction: column !important;
-    overflow-y: auto !important;
-  }
-
-  html[data-design-system="truhuddle"] .md-app-shell[data-rail-expanded="true"] {
-    --md-layout-rail-current: var(--md-layout-drawer, 224px);
-    padding-inline-start: var(--md-layout-rail-current) !important;
-  }
-
-  html[data-design-system="truhuddle"] .md-app-shell[data-rail-expanded="false"] {
-    --md-layout-rail-current: var(--md-layout-rail, 64px);
-    padding-inline-start: var(--md-layout-rail-current) !important;
-  }
-}
-
-@media (max-width: 767px) {
-  html[data-design-system="truhuddle"] .workspace-mobile-bar {
-    display: flex !important;
-    flex-shrink: 0;
-    align-items: center;
-    gap: 8px;
-    min-height: 44px;
-    padding: 4px 8px;
-  }
-}
-
-html[data-design-system="truhuddle"] .md-navigation-drawer {
-  gap: 16px;
-  width: min(92vw, 320px);
-  max-width: min(92vw, 320px);
-  height: 100dvh;
-  max-height: 100dvh;
-  padding-top: calc(20px + env(safe-area-inset-top));
-  padding-bottom: calc(20px + env(safe-area-inset-bottom));
-  padding-inline: 20px;
-  border-radius: 0;
-  box-sizing: border-box;
-}
-
-html[data-design-system="truhuddle"] .md-navigation-drawer .md-workspace-name,
-html[data-design-system="truhuddle"] .md-navigation-drawer .workspace-secondary > span {
-  display: block !important;
-}
-
-html[data-design-system="truhuddle"] .md-navigation-drawer .workspace-secondary {
-  justify-content: flex-start;
-  width: 100%;
-  padding-inline: 10px;
-}
-
-html[data-design-system="truhuddle"] .md-navigation-drawer .md-rail-nav {
-  align-items: stretch;
-  width: 100%;
-}
-
-html[data-design-system="truhuddle"] .md-navigation-drawer .workspace-rail-header,
-html[data-design-system="truhuddle"] .md-navigation-drawer .md-workspace-trigger {
-  width: 100%;
-  max-width: none;
-}
-
-html[data-design-system="truhuddle"] .md-navigation-drawer .md-rail-actions {
-  flex-direction: column !important;
-  align-items: stretch;
-  width: 100%;
-  padding: 0 !important;
-}
-
-/* Search: dump is full-bleed on mobile; card on desktop. */
-html[data-design-system="truhuddle"] .md-search-overlay {
-  align-items: stretch;
-  justify-content: stretch;
-  padding: 0;
-}
-
-html[data-design-system="truhuddle"] .md-search-panel {
-  border-radius: 0;
-  max-width: none;
-  width: 100%;
-  height: 100dvh;
-  max-height: 100dvh;
-  background: var(--ui-surface-container-high, var(--ui-surface));
-}
-
-html[data-design-system="truhuddle"] .md-search-panel > div:first-child {
-  padding-top: calc(16px + env(safe-area-inset-top));
-}
-
-html[data-design-system="truhuddle"] .md-search-panel > div:last-child {
-  padding-bottom: calc(16px + env(safe-area-inset-bottom));
-}
-
-@media (min-width: 768px) {
-  html[data-design-system="truhuddle"] .md-search-overlay {
-    align-items: flex-start;
-    justify-content: center;
-    padding: 12dvh 16px 16px;
-  }
-
-  html[data-design-system="truhuddle"] .md-search-panel {
-    border-radius: var(--workspace-panel, var(--md-shape-dialog, 28px));
-    max-width: 42rem;
-    height: auto;
-    max-height: 72dvh;
-    box-shadow: var(--md-elevation-popup);
-  }
-
-  html[data-design-system="truhuddle"] .md-search-panel > div:first-child {
-    padding-top: 20px;
-  }
-
-  html[data-design-system="truhuddle"] .md-search-panel > div:last-child {
-    padding-bottom: 16px;
-  }
-}
-
-/* Compact rail workspace switcher — match dump density. */
-html[data-design-system="truhuddle"][data-workspace-design="compact"] .workspace-rail-header {
-  align-items: center;
-  gap: 2px;
-  width: 100%;
-  min-width: 0;
-  display: flex;
-}
-
-html[data-design-system="truhuddle"][data-workspace-design="compact"] .md-workspace-trigger.md-workspace-in-navigation {
-  width: 100%;
-  max-width: none;
-  flex: 1;
-  min-height: 52px;
-  border-radius: var(--workspace-control, 10px);
-  background: var(--ui-subtle);
-  padding: 8px;
-}
-
-html[data-design-system="truhuddle"][data-workspace-design="compact"] .md-workspace-trigger.md-workspace-in-navigation img {
-  width: 28px;
-  height: 28px;
-  border-radius: 8px;
-}
-
 html[data-design-system="truhuddle"] .md-workspace-picker {
   min-height: min(360px, 55dvh);
   margin-inline: -8px;
-}
-
-html[data-design-system="truhuddle"][data-workspace-design="compact"] .md-workspace-list {
-  gap: 2px;
-}
-
-html[data-design-system="truhuddle"][data-workspace-design="compact"] .md-workspace-list .md-settings-row {
-  border-radius: var(--workspace-control, 10px);
-  background: transparent;
-  gap: 10px;
-  min-height: 46px;
-  padding: 7px 10px;
-}
-
-html[data-design-system="truhuddle"][data-workspace-design="compact"] .md-workspace-list .md-settings-row:hover,
-html[data-design-system="truhuddle"][data-workspace-design="compact"] .md-workspace-list .md-settings-row[aria-current="true"] {
-  background: var(--ui-subtle);
-}
-
-html[data-design-system="truhuddle"][data-workspace-design="compact"] .md-workspace-list .md-tool-icon {
-  width: 32px;
-  height: 32px;
-  border-radius: var(--workspace-avatar, 36%);
-  background: var(--ui-subtle);
-  overflow: hidden;
 }
